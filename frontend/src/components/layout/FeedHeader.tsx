@@ -29,7 +29,10 @@ export function FeedHeader() {
           <WorkShiftLogo size="sm" className="[&>span:first-child]:hidden" />
         </Link>
 
-        <nav className="hidden h-full items-center gap-5 md:flex" aria-label="Điều hướng chính">
+        <nav
+          className="hidden pl-24 h-full items-center gap-5 md:flex"
+          aria-label="Điều hướng chính"
+        >
           {tabs.map((tab) => {
             const active = location.pathname.startsWith(tab.path);
 
@@ -37,7 +40,7 @@ export function FeedHeader() {
               <Link
                 key={tab.path}
                 to={tab.path}
-                className={`flex h-full items-center border-b-2 px-1 text-xs font-semibold transition-colors ${
+                className={`flex h-full items-center border-b-2 px-1 text-sm font-semibold transition-colors ${
                   active
                     ? "border-[#009643] text-[#0A4B3E]"
                     : "border-transparent text-slate-700 hover:border-slate-300 hover:text-[#0A4B3E]"
@@ -88,7 +91,9 @@ export function FeedHeader() {
                     <UserRound className="h-4 w-4" />
                   </span>
                 )}
-                <span className="hidden sm:inline">Tài khoản</span>
+                <span className="hidden sm:inline" title={user?.username}>
+                  {user?.username}
+                </span>
               </button>
             </>
           ) : (

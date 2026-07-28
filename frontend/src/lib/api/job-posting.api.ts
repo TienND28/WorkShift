@@ -1,3 +1,4 @@
+import type { HomeJob } from "@/features/home/components/HomeJobCard";
 import { apiClient } from "@/lib/api/client";
 
 export type GenderRequirement = "MALE" | "FEMALE" | "OTHER" | "ANY";
@@ -136,5 +137,11 @@ export const jobPostingApi = {
       `/organizations/${organizationId}/job-postings/${postingId}/publish`,
       { method: "POST" },
     );
+  },
+
+  getFeed() {
+    return apiClient<HomeJob[]>("/job-postings/feed", {
+      method: "GET",
+    });
   },
 };

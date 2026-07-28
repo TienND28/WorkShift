@@ -1,6 +1,24 @@
+import { useAuthPrompt } from "@/features/auth/context/AuthPromptContext";
+import { useAuth } from "@/hooks/useAuth";
 import { ArrowRight } from "lucide-react";
 
+const authMessage =
+  "Tham gia WorkShift để tìm việc làm, ca làm và kết nối với doanh nghiệp.";
+
 export function HomeHero() {
+  const { isAuthenticated } = useAuth();
+  const { openAuthPrompt } = useAuthPrompt();
+
+  const handleStart = () => {
+    if (!isAuthenticated) {
+      openAuthPrompt({ message: authMessage });
+      return;
+    }
+
+    const feedSection = document.getElementById("home-feed");
+    feedSection?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  
   return (
     <section className="relative overflow-hidden rounded-lg border border-emerald-900/10 bg-[#0A4B3E] text-white shadow-sm">
       <img
@@ -19,11 +37,13 @@ export function HomeHero() {
             Tìm việc nhanh chóng, ứng tuyển dễ dàng.
           </h1>
           <p className="mt-4 max-w-[520px] text-sm font-medium leading-6 text-white/95">
-            Khám phá hàng ngàn cơ hội việc làm bán thời gian và lâu dài phù hợp nhất cho bạn hôm nay.
+            Khám phá hàng ngàn cơ hội việc làm bán thời gian và lâu dài phù hợp
+            nhất cho bạn hôm nay.
           </p>
           <button
             type="button"
             className="mt-6 inline-flex h-11 items-center gap-2 rounded-md bg-[#00B14F] px-5 text-sm font-bold text-white transition hover:bg-[#009643] active:bg-[#0A4B3E]"
+            onClick={handleStart}
           >
             Bắt đầu ngay
             <ArrowRight className="h-4 w-4" />

@@ -64,7 +64,7 @@ function SidebarNavItem({
       </span>
     </button>
   );
-}
+} 
 
 export function SidebarNav() {
   const navigate = useNavigate();

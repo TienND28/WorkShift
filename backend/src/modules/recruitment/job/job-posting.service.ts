@@ -31,6 +31,10 @@ import {
   generateSlotsForShiftDate,
 } from "./shift-slot.service.js";
 import { eachUtcDayInRange, startOfUtcDay } from "./utils/shift-dates.util.js";
+import { seedFeedData } from "../../../seeds/feed.seeder.js";
+import { Province } from "../../../modules/location/province.model.js";
+import { District } from "../../../modules/location/district.model.js";
+import { Ward } from "../../../modules/location/ward.model.js";
 
 function mapLocationInput(
   location?: CreateJobPostingInput["location"],
@@ -70,6 +74,83 @@ function assertDraft(posting: { status: JobPostingStatus }) {
 }
 
 export class JobPostingService {
+  async getFeed() {
+    const count = await JobPosting.countDocuments({ status: JobPostingStatus.PUBLISHED });
+    if (count === 0) {
+      await seedFeedData();
+    }
+
+    const postings = await JobPosting.find({ status: JobPostingStatus.PUBLISHED })
+      .populate("organizationId")
+      .sort({ publishedAt: -1 });
+
+    return Promise.all(
+      postings.map(async (posting) => {
+        const org = posting.organizationId as any;
+        const jobs = await Job.find({ jobPostingId: posting._id, isActive: true })
+          .populate("positionId")
+          .sort({ sortOrder: 1 });
+
+        const jobIds = jobs.map((j) => j._id);
+        const shiftDates = await JobShiftDate.find({
+          jobPostingId: posting._id,
+          jobId: { $in: jobIds },
+          isOpen: true,
+        }).sort({ date: 1, startTime: 1 });
+
+        // Retrieve location texts
+        const province = org?.provinceId ? await Province.findById(org.provinceId) : null;
+        const district = org?.districtId ? await District.findById(org.districtId) : null;
+        const ward = org?.wardId ? await Ward.findById(org.wardId) : null;
+
+        const locationParts = [
+          posting.location?.address || org?.address,
+          ward?.name,
+          district?.name,
+          province?.name,
+        ].filter(Boolean);
+
+        const locationText = locationParts.join(", ") || "Chưa xác định";
+
+        return {
+          id: posting._id.toString(),
+          title: posting.title,
+          description: posting.description ?? null,
+          requirements: posting.requirements ?? null,
+          benefits: posting.benefits ?? null,
+          location: locationText,
+          publishedAt: posting.publishedAt,
+          createdAt: posting.createdAt,
+          organization: {
+            id: org?._id?.toString() || "",
+            name: org?.name || "Nhà tuyển dụng",
+            logo: org?.logo || null,
+          },
+          jobs: jobs.map((j) => ({
+            id: j._id.toString(),
+            title: j.title,
+            description: j.description ?? null,
+            positionName: (j.positionId as any)?.name || j.title,
+          })),
+          shiftDates: shiftDates.map((d) => ({
+            id: d._id.toString(),
+            jobId: d.jobId.toString(),
+            date: d.date.toISOString(),
+            startTime: d.startTime,
+            endTime: d.endTime,
+            totalSlots: d.totalSlots,
+            assignedCount: d.assignedCount,
+            reservedCount: d.reservedCount,
+            salary: d.salary,
+            genderRequirement: d.genderRequirement,
+            status: d.status,
+            isOpen: d.isOpen,
+          })),
+        };
+      })
+    );
+  }
+
   async create(organizationId: string, posterId: string, data: CreateJobPostingInput) {
     const posting = await JobPosting.create({
       organizationId,
@@ -95,6 +176,7 @@ export class JobPostingService {
     const postings = await JobPosting.find(filter).sort({ updatedAt: -1 });
     return Promise.all(postings.map((p) => this.formatPostingSummary(p)));
   }
+
 
   async getDetail(organizationId: string, postingId: string) {
     const posting = await getPostingForOrg(organizationId, postingId);

@@ -11,10 +11,10 @@ export function WorkShiftLogo({
 }: WorkShiftLogoProps) {
   const sizeClass =
     size === "sm"
-      ? "h-8 w-8 text-lg rounded-lg"
-      : "h-10 w-10 text-xl rounded-xl";
+      ? "h-8 w-8 text-xl rounded-lg"
+      : "h-10 w-10 text-2xl rounded-xl";
 
-  const textClass = size === "sm" ? "text-lg" : "text-xl";
+  const textClass = size === "sm" ? "text-xl" : "text-2xl";
 
   return (
     <div

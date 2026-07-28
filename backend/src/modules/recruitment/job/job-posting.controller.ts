@@ -23,6 +23,15 @@ const shiftDateId = (req: Request) => String(req.params.shiftDateId);
 const slotId = (req: Request) => String(req.params.slotId);
 
 export const JobPostingController = {
+  async getFeed(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await jobPostingService.getFeed();
+      return sendSuccess(res, result, ApiMessages.RESOURCE_FETCHED);
+    } catch (err) {
+      next(err);
+    }
+  },
+
   async create(req: Request, res: Response, next: NextFunction) {
     try {
       const data: CreateJobPostingInput = req.body;
