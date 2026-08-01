@@ -17,7 +17,7 @@ class GeminiService:
         Sends the uploaded schedule file (Image or Excel) to Gemini to extract structured schedule JSON.
         """
         # Select the appropriate model (flash model is fast and handles multimodal inputs well)
-        model = genai.GenerativeModel("gemini-2.5-flash")
+        model = genai.GenerativeModel("gemini-3.5-flash")
 
         # Prepare prompt
         prompt = """
