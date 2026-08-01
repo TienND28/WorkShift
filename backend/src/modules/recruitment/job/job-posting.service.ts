@@ -805,6 +805,7 @@ export class JobPostingService {
         startTime: row.startTime || "08:00",
         endTime: row.endTime || "16:00",
         salary: Number(row.salary || 250000),
+        color: row.color || null,
         cells,
       });
     }

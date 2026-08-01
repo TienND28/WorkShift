@@ -33,6 +33,7 @@ class GeminiService:
               "startTime": "HH:mm format (start of shift)",
               "endTime": "HH:mm format (end of shift)",
               "salary": numeric value (hourly wage or shift wage in VND, e.g. 250000 or 300000, convert salary terms like '250k/8h' to a single numeric value representing the total wage of the shift, e.g., 250000. If Hourly, multiply by shift hours, e.g., '30k/h' for 8 hours shift is 240000),
+              "color": "HEX color code of the row's background or department cell color from the original file (e.g. '#FCFBF4', '#FFF5F5', etc.). Return null if there is no specific background color or if the document is plain white/black.",
               "cells": {
                 "YYYY-MM-DD": {
                   "any": integer value (general slots count, e.g., '2' or '1' with no gender specification),
@@ -52,7 +53,8 @@ class GeminiService:
            - Look for cells like '2', '1 nam', '1 nữ', '2 Nam + 6 Nữ'.
            - Parse 'any' for general requirement, 'male' for Nam/nam, and 'female' for Nữ/nữ.
            - Empty cells should be represented as having 0 for any, male, and female.
-        5. The output must be valid, parseable JSON only, containing nothing else. Do not wrap it in markdown codeblocks.
+        5. Extract the background fill color of the department or row cells from the document/image. If the row or department cells have a specific background color, return its HEX representation (e.g., '#F0F8FF' for light blue, '#FAF9F2' for light yellow, etc.). If the rows do not have any specific background color (or are plain white/gray/black), return null.
+        6. The output must be valid, parseable JSON only, containing nothing else. Do not wrap it in markdown codeblocks.
         """
 
         # Prepare content parts

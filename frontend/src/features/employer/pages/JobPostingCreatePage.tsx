@@ -43,6 +43,7 @@ type TemplateRow = {
   startTime: string;
   endTime: string;
   salary: number;
+  color?: string | null;
   cells: Record<string, DemandCell>;
 };
 
@@ -94,7 +95,14 @@ const demandParts = [
   { key: "female", label: "Nữ", shortLabel: "Nữ" },
 ] as const;
 
-const rowColors = ["bg-white", "bg-slate-50", "bg-zinc-50"];
+const rowColors = [
+  "rgba(250, 249, 242, 0.6)", // Light Amber
+  "rgba(255, 245, 245, 0.6)", // Light Rose
+  "rgba(250, 240, 230, 0.5)", // Light Orange/Almond
+  "rgba(240, 248, 255, 0.6)", // Light Blue/AliceBlue
+  "rgba(244, 253, 247, 0.5)", // Light Emerald
+  "rgba(240, 255, 255, 0.6)", // Light Cyan/Azure
+];
 
 function createInitialRows(todayKey: string): TemplateRow[] {
   return [
@@ -187,6 +195,25 @@ export function JobPostingCreatePage() {
   const [isImportLoading, setIsImportLoading] = useState(false);
   const [importError, setImportError] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const groupedRows = useMemo(() => {
+    const groups = new Map<string, TemplateRow[]>();
+    const order: string[] = [];
+
+    rows.forEach((row) => {
+      const posId = row.positionId ? row.positionId : `empty-${row.id}`;
+      if (!groups.has(posId)) {
+        groups.set(posId, []);
+        order.push(posId);
+      }
+      groups.get(posId)!.push(row);
+    });
+
+    return order.map((posId) => ({
+      positionId: posId.startsWith("empty-") ? "" : posId,
+      rows: groups.get(posId)!,
+    }));
+  }, [rows]);
 
   const positionById = useMemo(
     () => new Map(positions.map((position) => [position.id, position])),
@@ -305,6 +332,48 @@ export function JobPostingCreatePage() {
     );
   };
 
+  const handleTimeBlur = (rowId: string, field: "startTime" | "endTime", val: string) => {
+    const fallback = field === "startTime" ? "08:00" : "16:00";
+    if (!val.trim()) {
+      updateRow(rowId, field, fallback);
+      return;
+    }
+
+    const cleaned = val.replace(/[^0-9:]/g, "");
+    
+    let hrs = 8;
+    let mins = 0;
+
+    if (cleaned.includes(":")) {
+      const parts = cleaned.split(":");
+      hrs = parseInt(parts[0], 10) || 0;
+      mins = parseInt(parts[1], 10) || 0;
+    } else {
+      const digits = cleaned;
+      if (digits.length === 1 || digits.length === 2) {
+        hrs = parseInt(digits, 10) || 0;
+        mins = 0;
+      } else if (digits.length === 3) {
+        hrs = parseInt(digits.slice(0, 1), 10) || 0;
+        mins = parseInt(digits.slice(1), 10) || 0;
+      } else if (digits.length === 4) {
+        hrs = parseInt(digits.slice(0, 2), 10) || 0;
+        mins = parseInt(digits.slice(2), 10) || 0;
+      } else {
+        updateRow(rowId, field, fallback);
+        return;
+      }
+    }
+
+    if (hrs < 0 || hrs > 23 || mins < 0 || mins > 59) {
+      updateRow(rowId, field, fallback);
+      return;
+    }
+
+    const formatted = `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
+    updateRow(rowId, field, formatted);
+  };
+
   const openQuickAddModal = (rowId: string) => {
     setTargetRowIdForQuickAdd(rowId);
     setQuickAddName("");
@@ -340,7 +409,17 @@ export function JobPostingCreatePage() {
       setPositions((prev) => [...prev, created]);
 
       if (targetRowIdForQuickAdd) {
-        updateRow(targetRowIdForQuickAdd, "positionId", created.id);
+        const oldRow = rows.find((r) => r.id === targetRowIdForQuickAdd);
+        const oldPosId = oldRow?.positionId;
+        if (oldPosId) {
+          setRows((current) =>
+            current.map((r) =>
+              r.positionId === oldPosId ? { ...r, positionId: created.id } : r
+            )
+          );
+        } else {
+          updateRow(targetRowIdForQuickAdd, "positionId", created.id);
+        }
       }
 
       setIsQuickAddOpen(false);
@@ -377,7 +456,26 @@ export function JobPostingCreatePage() {
       }
       
       if (response.rows && response.rows.length > 0) {
-        setRows(response.rows);
+        const importedColors = response.rows.map((r: any) => r.color).filter(Boolean);
+        const colorCounts = new Map<string, number>();
+        for (const c of importedColors) {
+          colorCounts.set(c, (colorCounts.get(c) || 0) + 1);
+        }
+        
+        let useSystem = importedColors.length === 0;
+        for (const [col, count] of colorCounts.entries()) {
+          if (count > 5) {
+            useSystem = true;
+            break;
+          }
+        }
+        
+        const finalRows = response.rows.map((row: any) => ({
+          ...row,
+          color: useSystem ? null : row.color,
+        }));
+        
+        setRows(finalRows);
       }
 
       const updatedPositions = await organizationApi.getPositions(organizationId);
@@ -436,12 +534,29 @@ export function JobPostingCreatePage() {
   };
 
   const addRow = () => {
+    const usedPosIds = new Set(rows.map((r) => r.positionId));
+    const nextPos = positions.find((p) => !usedPosIds.has(p.id)) || positions[0];
+
     const nextRow: TemplateRow = {
       id: makeId(),
-      positionId: positions[0]?.id ?? "",
+      positionId: nextPos?.id ?? "",
       startTime: "08:00",
       endTime: "16:00",
       salary: rows.at(-1)?.salary ?? 250000,
+      cells: Object.fromEntries(dates.map((date) => [date, emptyCell()])),
+    };
+    setRows((current) => [...current, nextRow]);
+  };
+
+  const addShiftToDepartment = (posId: string) => {
+    const lastRowOfDep = [...rows].reverse().find((r) => r.positionId === posId);
+    const nextRow: TemplateRow = {
+      id: makeId(),
+      positionId: posId,
+      startTime: "08:00",
+      endTime: "16:00",
+      salary: lastRowOfDep?.salary ?? 250000,
+      color: lastRowOfDep?.color || null,
       cells: Object.fromEntries(dates.map((date) => [date, emptyCell()])),
     };
     setRows((current) => [...current, nextRow]);
@@ -493,12 +608,23 @@ export function JobPostingCreatePage() {
     ) {
       return "Cần nhập ít nhất một ô số lượng.";
     }
-    if (
-      validRows.some(
-        (row) => !row.startTime || !row.endTime || row.startTime >= row.endTime,
-      )
-    ) {
-      return "Khung giờ cần hợp lệ và giờ bắt đầu phải trước giờ kết thúc.";
+    const invalidRows = validRows.filter(
+      (row) => !row.startTime || !row.endTime || row.startTime === row.endTime,
+    );
+    if (invalidRows.length > 0) {
+      const details = invalidRows
+        .map((row) => {
+          const depName =
+            positions.find((p) => p.id === row.positionId)?.name ||
+            "Chưa chọn bộ phận";
+          const timeStr =
+            row.startTime && row.endTime
+              ? `${row.startTime} - ${row.endTime}`
+              : "Chưa nhập đủ giờ";
+          return `"${depName}" (${timeStr})`;
+        })
+        .join(", ");
+      return `Khung giờ chưa hợp lệ tại các dòng: ${details}. Giờ bắt đầu và giờ kết thúc không được trùng nhau.`;
     }
     if (validRows.some((row) => row.salary < 0))
       return "Mức lương không hợp lệ.";
@@ -823,7 +949,7 @@ export function JobPostingCreatePage() {
                     className="inline-flex h-9 items-center gap-2 rounded-md bg-[#00B14F] px-3 text-xs font-bold text-white hover:bg-[#009643]"
                   >
                     <Plus size={15} />
-                    Thêm bộ phận/ca
+                    Thêm bộ phận
                   </button>
                 </div>
 
@@ -886,16 +1012,16 @@ export function JobPostingCreatePage() {
                 <table className="min-w-[1080px] border-collapse text-sm">
                   <thead>
                     <tr className="bg-slate-700 text-white">
-                      <th className="sticky left-0 z-20 w-[230px] border border-slate-500 px-3 py-2 text-left">
+                      <th className="w-[180px] min-w-[180px] border border-slate-500 px-3 py-2 text-left bg-slate-700">
                         Bộ phận
                       </th>
-                      <th className="sticky left-[230px] z-20 w-[170px] border border-slate-500 px-3 py-2 text-left">
+                      <th className="w-[110px] min-w-[110px] border border-slate-500 px-3 py-2 text-left bg-slate-700">
                         Ca
                       </th>
                       {dates.map((date) => (
                         <th
                           key={date}
-                          className="w-[126px] border border-slate-500 px-2 py-2"
+                          className="w-[100px] min-w-[100px] border border-slate-500 px-2 py-2 bg-slate-700"
                         >
                           <div className="flex items-center justify-center gap-1">
                             <span>{formatDateHeader(date)}</span>
@@ -911,58 +1037,79 @@ export function JobPostingCreatePage() {
                           </div>
                         </th>
                       ))}
-                      <th className="sticky right-[72px] z-20 w-[132px] border border-slate-500 px-3 py-2">
+                      <th className="w-[110px] min-w-[110px] border border-slate-500 px-3 py-2 bg-slate-700">
                         Mức lương
                       </th>
-                      <th className="sticky right-0 z-20 w-[72px] border border-slate-500 px-2 py-2">
+                      <th className="w-[70px] min-w-[70px] border border-slate-500 px-2 py-2 bg-slate-700">
                         Sửa
                       </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((row, rowIndex) => {
-                      const rowColor = rowColors[rowIndex % rowColors.length];
-                      return (
+                    {groupedRows.map(({ positionId, rows: subRows }, groupIndex) => {
+                      const originalColor = subRows[0]?.color;
+                      const rowBgColor = originalColor || rowColors[groupIndex % rowColors.length];
+                      return subRows.map((row, shiftIndex) => (
                         <tr
                           key={row.id}
-                          className={`${rowColor} text-slate-900`}
+                          style={{ "--row-bg": rowBgColor } as React.CSSProperties}
+                          className="group text-slate-900"
                         >
-                          <td
-                            className={`sticky left-0 z-10 border border-slate-300 p-2 ${rowColor}`}
-                          >
-                            <select
-                              value={row.positionId}
-                              onChange={(event) => {
-                                const val = event.target.value;
-                                if (val === "QUICK_ADD_NEW") {
-                                  openQuickAddModal(row.id);
-                                } else {
-                                  updateRow(
-                                    row.id,
-                                    "positionId",
-                                    val,
-                                  );
-                                }
-                              }}
-                              className="h-10 w-full rounded border border-slate-300 bg-white px-2 text-sm font-bold outline-none focus:border-[#009643]"
+                          {shiftIndex === 0 && (
+                            <td
+                              rowSpan={subRows.length}
+                              className="border border-slate-300 p-2 align-middle w-[180px] min-w-[180px] text-center bg-[var(--row-bg)] group-hover:bg-slate-100/40 transition-colors"
                             >
-                              <option value="">Chọn bộ phận</option>
-                              {positions.map((position) => (
-                                <option key={position.id} value={position.id}>
-                                  {position.name}
-                                </option>
-                              ))}
-                              <option value="QUICK_ADD_NEW" className="text-[#00B14F] font-bold">
-                                + Thêm bộ phận mới...
-                              </option>
-                            </select>
-                          </td>
+                              <div className="flex flex-col gap-2">
+                                <select
+                                  value={positionId}
+                                  onChange={(event) => {
+                                    const val = event.target.value;
+                                    if (val === "QUICK_ADD_NEW") {
+                                      openQuickAddModal(row.id);
+                                    } else {
+                                      setRows((current) =>
+                                        current.map((r) =>
+                                          subRows.some((sr) => sr.id === r.id)
+                                            ? { ...r, positionId: val }
+                                            : r
+                                        )
+                                      );
+                                    }
+                                  }}
+                                  className="h-10 w-full rounded-md border-0 bg-transparent px-1 text-sm font-extrabold text-slate-800 outline-none cursor-pointer hover:bg-slate-100/50 transition-colors text-center"
+                                >
+                                  <option value="">Chọn bộ phận</option>
+                                  {positions.map((position) => (
+                                    <option key={position.id} value={position.id}>
+                                      {position.name}
+                                    </option>
+                                  ))}
+                                  <option value="QUICK_ADD_NEW" className="text-[#00B14F] font-bold">
+                                    + Thêm bộ phận mới...
+                                  </option>
+                                </select>
+                                {positionId && (
+                                  <button
+                                    type="button"
+                                    onClick={() => addShiftToDepartment(positionId)}
+                                    className="inline-flex h-7 items-center justify-center gap-1 rounded bg-[#EAF8F0] px-2 text-xs font-bold text-[#00B14F] border border-[#BDEBD0] hover:bg-[#BDEBD0] transition-colors cursor-pointer w-fit mx-auto shadow-sm"
+                                  >
+                                    <Plus size={12} />
+                                    Thêm ca làm
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          )}
                           <td
-                            className={`sticky left-[230px] z-10 border border-slate-300 p-2 ${rowColor}`}
+                            className="border border-slate-300 p-1 w-[110px] min-w-[110px] bg-[var(--row-bg)] group-hover:bg-slate-100/40 transition-colors"
                           >
-                            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
+                            <div className="flex items-center justify-center gap-1 font-semibold text-slate-700">
                               <input
-                                type="time"
+                                type="text"
+                                maxLength={5}
+                                placeholder="08:00"
                                 value={row.startTime}
                                 onChange={(event) =>
                                   updateRow(
@@ -971,11 +1118,29 @@ export function JobPostingCreatePage() {
                                     event.target.value,
                                   )
                                 }
-                                className="h-9 rounded border border-slate-300 bg-white px-1 text-xs font-semibold outline-none focus:border-[#009643]"
+                                onBlur={(event) =>
+                                  handleTimeBlur(
+                                    row.id,
+                                    "startTime",
+                                    event.target.value,
+                                  )
+                                }
+                                className={`h-8 w-[45px] bg-transparent text-center text-xs font-bold outline-none border-b border-transparent hover:border-slate-300 focus:border-[#009643] cursor-pointer ${
+                                  !row.startTime || !row.endTime || row.startTime === row.endTime
+                                    ? "text-red-600 border-red-300"
+                                    : ""
+                                }`}
+                                title={
+                                  !row.startTime || !row.endTime || row.startTime === row.endTime
+                                    ? "Khung giờ không hợp lệ: Giờ bắt đầu và kết thúc không được trùng nhau"
+                                    : ""
+                                }
                               />
-                              <span className="text-xs font-bold">-</span>
+                              <span className="text-slate-400">-</span>
                               <input
-                                type="time"
+                                type="text"
+                                maxLength={5}
+                                placeholder="16:00"
                                 value={row.endTime}
                                 onChange={(event) =>
                                   updateRow(
@@ -984,7 +1149,23 @@ export function JobPostingCreatePage() {
                                     event.target.value,
                                   )
                                 }
-                                className="h-9 rounded border border-slate-300 bg-white px-1 text-xs font-semibold outline-none focus:border-[#009643]"
+                                onBlur={(event) =>
+                                  handleTimeBlur(
+                                    row.id,
+                                    "endTime",
+                                    event.target.value,
+                                  )
+                                }
+                                className={`h-8 w-[45px] bg-transparent text-center text-xs font-bold outline-none border-b border-transparent hover:border-slate-300 focus:border-[#009643] cursor-pointer ${
+                                  !row.startTime || !row.endTime || row.startTime === row.endTime
+                                    ? "text-red-600 border-red-300"
+                                    : ""
+                                }`}
+                                title={
+                                  !row.startTime || !row.endTime || row.startTime === row.endTime
+                                    ? "Khung giờ không hợp lệ: Giờ bắt đầu và kết thúc không được trùng nhau"
+                                    : ""
+                                }
                               />
                             </div>
                           </td>
@@ -993,42 +1174,54 @@ export function JobPostingCreatePage() {
                             return (
                               <td
                                 key={date}
-                                className="border border-slate-300 p-1 align-middle"
+                                className="w-[100px] min-w-[100px] border border-slate-300 p-1 align-middle text-center bg-[var(--row-bg)] group-hover:bg-slate-100/40 transition-colors"
                               >
                                 <div className="grid grid-cols-3 gap-1">
-                                  {demandParts.map((part) => (
-                                    <label
-                                      key={part.key}
-                                      className="min-w-0 rounded bg-white px-1 py-1 ring-1 ring-slate-200"
-                                      title={part.label}
-                                    >
-                                      <span className="block text-center text-[10px] font-bold text-slate-500">
-                                        {part.shortLabel}
-                                      </span>
-                                      <input
-                                        type="number"
-                                        min={0}
-                                        value={cell[part.key] || ""}
-                                        onChange={(event) =>
-                                          updateCell(
-                                            row.id,
-                                            date,
-                                            part.key,
-                                            numberOrZero(event.target.value),
-                                          )
-                                        }
-                                        className="h-7 w-full rounded border border-slate-200 bg-white text-center text-xs font-bold outline-none focus:border-[#009643]"
-                                      />
-                                    </label>
-                                  ))}
+                                  {demandParts.map((part) => {
+                                    const val = cell[part.key] || 0;
+                                    const hasVal = val > 0;
+                                    return (
+                                      <label
+                                        key={part.key}
+                                        className={`min-w-0 rounded-md py-1 border transition-all flex flex-col items-center justify-center cursor-pointer ${
+                                          hasVal
+                                            ? "bg-[#EAF8F0] border-[#BDEBD0] text-[#009643]"
+                                            : "bg-white/30 border-transparent hover:bg-white hover:border-slate-200 text-slate-400"
+                                        }`}
+                                        title={part.label}
+                                      >
+                                        <span className={`block text-center text-[9px] font-extrabold ${
+                                          hasVal ? "text-[#009643]/70" : "text-slate-400"
+                                        }`}>
+                                          {part.shortLabel}
+                                        </span>
+                                        <input
+                                          type="number"
+                                          min={0}
+                                          value={val || ""}
+                                          onChange={(event) =>
+                                            updateCell(
+                                              row.id,
+                                              date,
+                                              part.key,
+                                              numberOrZero(event.target.value),
+                                            )
+                                          }
+                                          className={`h-6 w-full bg-transparent text-center text-xs font-bold outline-none border-b border-transparent ${
+                                            hasVal ? "text-[#009643]" : "text-slate-500 focus:text-slate-800 focus:border-slate-300"
+                                          }`}
+                                        />
+                                      </label>
+                                    );
+                                  })}
                                 </div>
                               </td>
                             );
                           })}
                           <td
-                            className={`sticky right-[72px] z-10 border border-slate-300 p-2 ${rowColor}`}
+                            className="border border-slate-300 p-1 w-[110px] min-w-[110px] bg-[var(--row-bg)] group-hover:bg-slate-100/40 transition-colors"
                           >
-                            <div className="flex items-center gap-1">
+                            <div className="flex items-center justify-center gap-1 font-semibold text-slate-700">
                               <input
                                 type="number"
                                 min={0}
@@ -1041,39 +1234,39 @@ export function JobPostingCreatePage() {
                                     numberOrZero(event.target.value),
                                   )
                                 }
-                                className="h-9 min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 text-right text-xs font-bold outline-none focus:border-[#009643]"
+                                className="h-8 w-[68px] bg-transparent text-center text-xs font-bold outline-none border-b border-transparent hover:border-slate-300 focus:border-[#009643]"
                               />
-                              <span className="text-xs font-bold">/ca</span>
+                              <span className="text-xs font-extrabold text-slate-400">/ca</span>
                             </div>
-                            <p className="mt-1 text-right text-[11px] font-semibold text-slate-500">
+                            <p className="mt-1 text-center text-[10px] font-semibold text-slate-400">
                               {formatMoney(row.salary)}
                             </p>
                           </td>
                           <td
-                            className={`sticky right-0 z-10 border border-slate-300 p-2 ${rowColor}`}
+                            className="border border-slate-300 p-2 w-[70px] min-w-[70px] bg-[var(--row-bg)] group-hover:bg-slate-100/40 transition-colors"
                           >
                             <div className="flex justify-center gap-1">
                               <button
                                 type="button"
                                 onClick={() => duplicateRow(row)}
-                                className="flex h-8 w-8 items-center justify-center rounded bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100"
-                                title="Nhân bản dòng"
+                                className="flex h-7 w-7 items-center justify-center rounded-md bg-white/70 text-slate-600 ring-1 ring-slate-200 hover:bg-white hover:text-slate-800 transition-colors"
+                                title="Nhân bản ca làm"
                               >
-                                <Copy size={14} />
+                                <Copy size={13} />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => removeRow(row.id)}
                                 disabled={rows.length === 1}
-                                className="flex h-8 w-8 items-center justify-center rounded bg-white text-red-600 ring-1 ring-slate-200 hover:bg-red-50 disabled:pointer-events-none disabled:opacity-40"
-                                title="Xóa dòng"
+                                className="flex h-7 w-7 items-center justify-center rounded-md bg-white/70 text-red-600 ring-1 ring-slate-200 hover:bg-red-50 hover:text-red-700 transition-colors disabled:pointer-events-none disabled:opacity-40"
+                                title="Xóa ca làm"
                               >
-                                <Trash2 size={14} />
+                                <Trash2 size={13} />
                               </button>
                             </div>
                           </td>
                         </tr>
-                      );
+                      ));
                     })}
                   </tbody>
                 </table>
