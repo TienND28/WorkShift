@@ -41,6 +41,7 @@ export type PostingJob = {
   id: string;
   jobPostingId: string;
   positionId: string;
+  organizationPositionId: string | null;
   position: { id?: string; code?: string; name?: string } | null;
   title: string;
   description: string | null;
@@ -51,6 +52,7 @@ export type PostingJob = {
 export type AddJobsPayload = {
   jobs: Array<{
     positionId: string;
+    organizationPositionId?: string;
     title: string;
     description?: string;
     sortOrder?: number;
@@ -142,6 +144,26 @@ export const jobPostingApi = {
   getFeed() {
     return apiClient<HomeJob[]>("/job-postings/feed", {
       method: "GET",
+    });
+  },
+
+  importSchedule(organizationId: string, file: File) {
+    const formData = new FormData();
+    formData.append("file", file);
+    return apiClient<{
+      dates: string[];
+      rows: Array<{
+        id: string;
+        positionId: string;
+        startTime: string;
+        endTime: string;
+        salary: number;
+        cells: Record<string, { any: number; male: number; female: number }>;
+      }>;
+    }>(`/organizations/${organizationId}/job-postings/import-schedule`, {
+      method: "POST",
+      body: formData,
+      // Note: fetch automatically handles boundaries when body is FormData, so we must not set Content-Type manually.
     });
   },
 };

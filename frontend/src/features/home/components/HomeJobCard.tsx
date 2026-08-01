@@ -1,5 +1,16 @@
 import { useState } from "react";
-import { Bookmark, Clock, MapPin, Briefcase, Gift, Info } from "lucide-react";
+import {
+  Bookmark,
+  Briefcase,
+  Clock,
+  Gift,
+  Info,
+  MapPin,
+  MessageCircle,
+} from "lucide-react";
+import { useAuthPrompt } from "@/features/auth/context/AuthPromptContext";
+import { useAuth } from "@/hooks/useAuth";
+import { chatApi } from "@/lib/api/chat.api";
 
 export interface ShiftDetail {
   id: string;
@@ -96,7 +107,11 @@ const getThemeForIndex = (index: number) => {
 };
 
 export function HomeJobCard({ job }: HomeJobCardProps) {
+  const { isAuthenticated } = useAuth();
+  const { openAuthPrompt } = useAuthPrompt();
   const [isSaved, setIsSaved] = useState(Boolean(job.saved));
+  const [isStartingChat, setIsStartingChat] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   
   const isMultiple = job.jobs.length > 1;
 
@@ -141,6 +156,40 @@ export function HomeJobCard({ job }: HomeJobCardProps) {
 
   // Fallback avatar/logo letter
   const logoInitial = job.organization.name ? job.organization.name.charAt(0) : "N";
+
+  const handleStartChat = async () => {
+    if (!isAuthenticated) {
+      openAuthPrompt({
+        message: "Đăng nhập để trao đổi trực tiếp với nhà tuyển dụng.",
+      });
+      return;
+    }
+
+    setIsStartingChat(true);
+    setActionError(null);
+    try {
+      const result = await chatApi.createConversation({
+        type: "APPLICATION",
+        contextType: "JOB_POSTING",
+        contextId: job.id,
+        participantUserIds: [],
+        initialMessage: `Tôi quan tâm đến vị trí "${job.title}" và muốn trao đổi thêm.`,
+      });
+      window.dispatchEvent(
+        new CustomEvent("workshift:open-chat", {
+          detail: { conversationId: result.conversation._id },
+        }),
+      );
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : "Không thể mở cuộc trò chuyện lúc này",
+      );
+    } finally {
+      setIsStartingChat(false);
+    }
+  };
 
   return (
     <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-[#00B14F]/40 hover:shadow-md">
@@ -351,17 +400,34 @@ export function HomeJobCard({ job }: HomeJobCardProps) {
             </div>
           )}
 
+          {actionError ? (
+            <p className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+              {actionError}
+            </p>
+          ) : null}
+
           {/* Feed interactions instructions (clean, Notion-style action badge) */}
           <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
             <span className="text-[11px] text-slate-400 font-semibold italic flex items-center gap-1">
               * Để ứng tuyển các ca làm, vui lòng nhấp vào chi tiết bài tuyển dụng.
             </span>
-            <button
-              type="button"
-              className="rounded-md border border-[#00B14F] px-4 py-1.5 text-xs font-bold text-[#00B14F] transition hover:bg-[#00B14F] hover:text-white"
-            >
-              Xem chi tiết
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={handleStartChat}
+                disabled={isStartingChat}
+                className="inline-flex items-center gap-1.5 rounded-md bg-[#00B14F] px-4 py-1.5 text-xs font-bold text-white transition hover:bg-[#009643] active:bg-[#0A4B3E] disabled:bg-slate-200 disabled:text-slate-500"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                {isStartingChat ? "Đang mở..." : "Trao đổi"}
+              </button>
+              <button
+                type="button"
+                className="rounded-md border border-[#00B14F] px-4 py-1.5 text-xs font-bold text-[#00B14F] transition hover:bg-[#E8F8EF]"
+              >
+                Xem chi tiết
+              </button>
+            </div>
           </div>
         </div>
       </div>

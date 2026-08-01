@@ -108,3 +108,37 @@ export type InviteMemberInput = z.infer<typeof inviteMemberSchema>["body"];
 export type UpdateMemberRoleInput = z.infer<
   typeof updateMemberRoleSchema
 >["body"];
+
+export const createOrganizationPositionSchema = z.object({
+  params: z.object({
+    organizationId: objectIdSchema,
+  }),
+  body: z.object({
+    name: z.string().trim().min(1, "Tên bộ phận không được trống").max(100, "Tên bộ phận tối đa 100 ký tự"),
+    catalogPositionId: objectIdSchema,
+  }),
+});
+
+export const updateOrganizationPositionSchema = z.object({
+  params: z.object({
+    organizationId: objectIdSchema,
+    positionId: objectIdSchema,
+  }),
+  body: z.object({
+    name: z.string().trim().min(1, "Tên bộ phận không được trống").max(100, "Tên bộ phận tối đa 100 ký tự").optional(),
+    catalogPositionId: objectIdSchema.optional(),
+  }).refine((data) => Object.keys(data).length > 0, {
+    message: "At least one field must be provided",
+  }),
+});
+
+export const deleteOrganizationPositionSchema = z.object({
+  params: z.object({
+    organizationId: objectIdSchema,
+    positionId: objectIdSchema,
+  }),
+});
+
+export type CreateOrganizationPositionInput = z.infer<typeof createOrganizationPositionSchema>["body"];
+export type UpdateOrganizationPositionInput = z.infer<typeof updateOrganizationPositionSchema>["body"];
+

@@ -33,6 +33,7 @@ export function FeedLayout() {
           </div>
         </main>
       </div>
+
     </div>
   );
 }

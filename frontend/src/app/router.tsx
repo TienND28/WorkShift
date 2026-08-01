@@ -91,6 +91,11 @@ const OrganizationProfilePage = lazy(() =>
     (m) => ({ default: m.OrganizationProfilePage }),
   ),
 );
+const OrganizationPositionsPage = lazy(() =>
+  import(
+    "@/features/profile/pages/organization/OrganizationPositionsPage"
+  ).then((m) => ({ default: m.OrganizationPositionsPage })),
+);
 const AdminDashboardPage = lazy(() =>
   import("@/features/admin/pages/AdminDashboardPage").then((m) => ({
     default: m.AdminDashboardPage,
@@ -276,6 +281,14 @@ export function AppRouter() {
               element={
                 <ProtectedRoute>
                   <OrganizationProfilePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/profile/organization/positions"
+              element={
+                <ProtectedRoute>
+                  <OrganizationPositionsPage />
                 </ProtectedRoute>
               }
             />

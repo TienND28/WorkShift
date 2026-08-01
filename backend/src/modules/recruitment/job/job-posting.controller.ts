@@ -4,6 +4,7 @@ import {
   sendCreated,
   sendSuccess,
 } from "../../../common/response/response.util.js";
+import { BadRequestError } from "../../../utils/errors.js";
 import { jobPostingService } from "./job-posting.service.js";
 import type {
   AddJobsInput,
@@ -258,6 +259,23 @@ export const JobPostingController = {
         data,
       );
       return sendSuccess(res, result, ApiMessages.RESOURCE_UPDATED);
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async importSchedule(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.file) {
+        throw new BadRequestError("Vui lòng tải lên file lịch biểu (Excel hoặc Ảnh)");
+      }
+      const organizationId = orgId(req);
+      const result = await jobPostingService.importSchedule(
+        organizationId,
+        req.file.buffer,
+        req.file.mimetype || "application/octet-stream"
+      );
+      return sendSuccess(res, result, "Đã import và trích xuất ca làm việc thành công.");
     } catch (err) {
       next(err);
     }

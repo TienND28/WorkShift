@@ -37,6 +37,7 @@ export interface EnvConfig {
   smtpSecure: boolean;
   corsOrigin: string;
   swaggerEnabled: boolean;
+  aiServiceUrl: string;
   defaultPageSize: number;
   maxPageSize: number;
 }
@@ -62,6 +63,7 @@ export const ENV: EnvConfig = {
   smtpSecure: env.SMTP_SECURE,
   corsOrigin: env.CORS_ORIGIN,
   swaggerEnabled: env.SWAGGER_ENABLED,
+  aiServiceUrl: env.AI_SERVICE_URL,
   defaultPageSize: 10,
   maxPageSize: 100,
 };

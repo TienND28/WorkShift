@@ -1,4 +1,5 @@
 import { Router } from "express";
+import multer from "multer";
 import { authenticate } from "../../../middleware/auth.js";
 import { ValidationPipe } from "../../../common/pipes/validation.pipe.js";
 import {
@@ -19,6 +20,8 @@ import {
 } from "./job-posting.schema.js";
 import { JobPostingController } from "./job-posting.controller.js";
 
+const upload = multer({ storage: multer.memoryStorage() });
+
 /**
  * /api/organizations/:organizationId/job-postings
  * Quản lý tin tuyển dụng, ca làm, slot (mergeParams)
@@ -33,6 +36,14 @@ router.post(
   requireOrganizationRecruiter,
   ValidationPipe(createJobPostingSchema),
   JobPostingController.create,
+);
+
+// Import bảng lịch biểu ca làm từ file/ảnh bằng AI
+router.post(
+  "/import-schedule",
+  requireOrganizationRecruiter,
+  upload.single("file"),
+  JobPostingController.importSchedule,
 );
 
 // Danh sách bài đăng của tổ chức

@@ -68,4 +68,52 @@ export const organizationApi = {
       form,
     );
   },
+
+  getPositions(organizationId: string) {
+    return apiClient<OrganizationPosition[]>(`/organizations/${organizationId}/positions`);
+  },
+
+  createPosition(organizationId: string, payload: { name: string; catalogPositionId: string }) {
+    return apiClient<OrganizationPosition>(`/organizations/${organizationId}/positions`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updatePosition(
+    organizationId: string,
+    positionId: string,
+    payload: { name?: string; catalogPositionId?: string }
+  ) {
+    return apiClient<OrganizationPosition>(
+      `/organizations/${organizationId}/positions/${positionId}`,
+      {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  deletePosition(organizationId: string, positionId: string) {
+    return apiClient<{ message: string }>(
+      `/organizations/${organizationId}/positions/${positionId}`,
+      {
+        method: "DELETE",
+      }
+    );
+  },
 };
+
+export type OrganizationPosition = {
+  id: string;
+  organizationId: string;
+  name: string;
+  catalogPositionId: string;
+  isActive: boolean;
+  catalogPosition?: {
+    id: string;
+    code: string;
+    name: string;
+  } | null;
+};
+

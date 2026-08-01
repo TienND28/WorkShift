@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -9,6 +9,9 @@ import {
   Plus,
   Send,
   Trash2,
+  X,
+  AlertCircle,
+  Sparkles,
 } from "lucide-react";
 import { EmployerSidebar } from "@/components/layout/EmployerSidebar";
 import {
@@ -17,7 +20,11 @@ import {
   type PositionItem,
 } from "@/lib/api/catalog.api";
 import { employerApi } from "@/lib/api/employer.api";
-import { organizationApi, type Organization } from "@/lib/api/organization.api";
+import {
+  organizationApi,
+  type Organization,
+  type OrganizationPosition,
+} from "@/lib/api/organization.api";
 import {
   jobPostingApi,
   type CreateJobPostingPayload,
@@ -145,7 +152,8 @@ export function JobPostingCreatePage() {
   const [rows, setRows] = useState<TemplateRow[]>(() =>
     createInitialRows(todayKey),
   );
-  const [positions, setPositions] = useState<PositionItem[]>([]);
+  const [positions, setPositions] = useState<OrganizationPosition[]>([]);
+  const [catalogPositions, setCatalogPositions] = useState<PositionItem[]>([]);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [provinces, setProvinces] = useState<CatalogItem[]>([]);
   const [districts, setDistricts] = useState<CatalogItem[]>([]);
@@ -167,6 +175,19 @@ export function JobPostingCreatePage() {
     benefits: "",
   });
 
+  // Modal State for Quick Add Position
+  const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+  const [quickAddName, setQuickAddName] = useState("");
+  const [quickAddCatalogId, setQuickAddCatalogId] = useState("");
+  const [quickAddError, setQuickAddError] = useState("");
+  const [quickAddSaving, setQuickAddSaving] = useState(false);
+  const [targetRowIdForQuickAdd, setTargetRowIdForQuickAdd] = useState<string | null>(null);
+
+  // Import AI State & Ref
+  const [isImportLoading, setIsImportLoading] = useState(false);
+  const [importError, setImportError] = useState("");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const positionById = useMemo(
     () => new Map(positions.map((position) => [position.id, position])),
     [positions],
@@ -183,7 +204,7 @@ export function JobPostingCreatePage() {
     ])
       .then(([positionItems, orgItems, provinceItems, profile]) => {
         if (!mounted) return;
-        setPositions(positionItems);
+        setCatalogPositions(positionItems);
         setOrganizations(orgItems);
         setProvinces(provinceItems);
         const defaultOrg =
@@ -202,11 +223,8 @@ export function JobPostingCreatePage() {
           }));
         }
       })
-      .catch((err: unknown) => {
-        if (!mounted) return;
-        setError(
-          err instanceof Error ? err.message : "Không tải được dữ liệu.",
-        );
+      .catch(() => {
+        if (mounted) setError("Không tải được danh mục.");
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -216,6 +234,26 @@ export function JobPostingCreatePage() {
       mounted = false;
     };
   }, []);
+
+  // Fetch custom positions when organizationId changes
+  useEffect(() => {
+    if (!organizationId) {
+      setPositions([]);
+      return;
+    }
+    let mounted = true;
+    organizationApi.getPositions(organizationId)
+      .then((items) => {
+        if (mounted) setPositions(items);
+      })
+      .catch(() => {
+        if (mounted) setError("Không tải được bộ phận của doanh nghiệp.");
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [organizationId]);
 
   useEffect(() => {
     if (!form.provinceId) {
@@ -265,6 +303,92 @@ export function JobPostingCreatePage() {
         row.id === rowId ? { ...row, [field]: value } : row,
       ),
     );
+  };
+
+  const openQuickAddModal = (rowId: string) => {
+    setTargetRowIdForQuickAdd(rowId);
+    setQuickAddName("");
+    setQuickAddCatalogId(catalogPositions[0]?.id || "");
+    setQuickAddError("");
+    setIsQuickAddOpen(true);
+  };
+
+  const handleQuickAddSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quickAddName.trim()) {
+      setQuickAddError("Vui lòng nhập tên bộ phận.");
+      return;
+    }
+    if (!quickAddCatalogId) {
+      setQuickAddError("Vui lòng chọn danh mục gốc.");
+      return;
+    }
+    if (!organizationId) {
+      setQuickAddError("Cần chọn tổ chức trước.");
+      return;
+    }
+
+    setQuickAddSaving(true);
+    setQuickAddError("");
+
+    try {
+      const created = await organizationApi.createPosition(organizationId, {
+        name: quickAddName.trim(),
+        catalogPositionId: quickAddCatalogId,
+      });
+
+      setPositions((prev) => [...prev, created]);
+
+      if (targetRowIdForQuickAdd) {
+        updateRow(targetRowIdForQuickAdd, "positionId", created.id);
+      }
+
+      setIsQuickAddOpen(false);
+    } catch (err: any) {
+      setQuickAddError(err instanceof Error ? err.message : "Đã xảy ra lỗi.");
+    } finally {
+      setQuickAddSaving(false);
+    }
+  };
+
+  const handleImportClick = () => {
+    if (!organizationId) {
+      setError("Vui lòng chọn tổ chức trước khi thực hiện import.");
+      return;
+    }
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    event.target.value = "";
+    setIsImportLoading(true);
+    setImportError("");
+    setError("");
+    setSuccess("");
+
+    try {
+      const response = await jobPostingApi.importSchedule(organizationId, file);
+      
+      if (response.dates && response.dates.length > 0) {
+        setDates(response.dates);
+      }
+      
+      if (response.rows && response.rows.length > 0) {
+        setRows(response.rows);
+      }
+
+      const updatedPositions = await organizationApi.getPositions(organizationId);
+      setPositions(updatedPositions);
+
+      setSuccess("Đã tự động đọc và thiết lập bảng lịch biểu ca làm từ file của bạn thành công.");
+    } catch (err: any) {
+      setImportError(err instanceof Error ? err.message : "Có lỗi xảy ra khi xử lý file.");
+    } finally {
+      setIsImportLoading(false);
+    }
   };
 
   const updateCell = (
@@ -405,10 +529,11 @@ export function JobPostingCreatePage() {
         organizationId,
         posting.id,
         {
-          jobs: selectedPositionIds.map((positionId, index) => {
-            const position = positionById.get(positionId);
+          jobs: selectedPositionIds.map((customPosId, index) => {
+            const position = positionById.get(customPosId);
             return {
-              positionId,
+              positionId: position?.catalogPositionId ?? customPosId,
+              organizationPositionId: customPosId,
               title: position?.name ?? "Bộ phận",
               sortOrder: index,
             };
@@ -714,10 +839,37 @@ export function JobPostingCreatePage() {
               </div>
             </section>
 
-            <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
+            {importError ? (
+              <div className="mb-4 flex items-center gap-2 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>Lỗi Import: {importError}</span>
+              </div>
+            ) : null}
+
+             <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-                <div>
+                <div className="flex items-center gap-3">
                   <h2 className="text-base font-bold">Mẫu ca làm</h2>
+                  <button
+                    type="button"
+                    onClick={handleImportClick}
+                    disabled={isImportLoading}
+                    className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#EAF8F0] px-2.5 text-xs font-bold text-[#00B14F] border border-[#BDEBD0] shadow-sm hover:bg-[#BDEBD0] transition-colors disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+                  >
+                    {isImportLoading ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3 w-3" />
+                    )}
+                    {isImportLoading ? "Đang xử lý..." : "Import bằng AI (Excel / Ảnh)"}
+                  </button>
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleFileChange}
+                    accept="image/*,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                    className="hidden"
+                  />
                 </div>
                 <div className="flex items-center gap-3 text-xs font-semibold text-slate-600">
                   <span className="inline-flex items-center gap-1">
@@ -780,13 +932,18 @@ export function JobPostingCreatePage() {
                           >
                             <select
                               value={row.positionId}
-                              onChange={(event) =>
-                                updateRow(
-                                  row.id,
-                                  "positionId",
-                                  event.target.value,
-                                )
-                              }
+                              onChange={(event) => {
+                                const val = event.target.value;
+                                if (val === "QUICK_ADD_NEW") {
+                                  openQuickAddModal(row.id);
+                                } else {
+                                  updateRow(
+                                    row.id,
+                                    "positionId",
+                                    val,
+                                  );
+                                }
+                              }}
                               className="h-10 w-full rounded border border-slate-300 bg-white px-2 text-sm font-bold outline-none focus:border-[#009643]"
                             >
                               <option value="">Chọn bộ phận</option>
@@ -795,6 +952,9 @@ export function JobPostingCreatePage() {
                                   {position.name}
                                 </option>
                               ))}
+                              <option value="QUICK_ADD_NEW" className="text-[#00B14F] font-bold">
+                                + Thêm bộ phận mới...
+                              </option>
                             </select>
                           </td>
                           <td
@@ -975,6 +1135,88 @@ export function JobPostingCreatePage() {
           </div>
         </main>
       </div>
+
+      {/* Quick Add Position Modal */}
+      {isQuickAddOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl border border-slate-100">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+              <h3 className="text-base font-bold text-slate-950">
+                Thêm bộ phận tùy chỉnh mới
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsQuickAddOpen(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleQuickAddSubmit} className="space-y-4">
+              {quickAddError && (
+                <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-semibold text-red-700">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{quickAddError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase mb-1.5">
+                  Tên bộ phận <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ví dụ: Bếp La Plage, Bếp bánh, Nhà hàng Table 88..."
+                  value={quickAddName}
+                  onChange={(e) => setQuickAddName(e.target.value)}
+                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold outline-none focus:border-[#009643]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase mb-1.5">
+                  Thuộc danh mục gốc <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={quickAddCatalogId}
+                  onChange={(e) => setQuickAddCatalogId(e.target.value)}
+                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold outline-none focus:border-[#009643]"
+                >
+                  {catalogPositions.map((cp) => (
+                    <option key={cp.id} value={cp.id}>
+                      {cp.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-[11px] text-slate-400 leading-relaxed font-medium">
+                  Chọn đúng danh mục gốc để AI dễ dàng tìm kiếm và đề xuất ca làm đến người lao động phù hợp.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 mt-5">
+                <button
+                  type="button"
+                  onClick={() => setIsQuickAddOpen(false)}
+                  disabled={quickAddSaving}
+                  className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:pointer-events-none transition-colors"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={quickAddSaving}
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#00B14F] px-4 text-xs font-bold text-white shadow-sm hover:bg-[#009643] disabled:pointer-events-none disabled:bg-slate-200 disabled:text-slate-500 transition-colors"
+                >
+                  {quickAddSaving && <Loader2 className="h-3 w-3 animate-spin" />}
+                  Thêm mới
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

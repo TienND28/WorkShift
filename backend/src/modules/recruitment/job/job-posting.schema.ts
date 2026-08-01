@@ -114,6 +114,7 @@ export const addJobsSchema = z.object({
       .array(
         z.object({
           positionId: objectIdSchema,
+          organizationPositionId: objectIdSchema.optional(),
           title: z.string().trim().min(1).max(120),
           description: z.string().trim().max(2000).optional(),
           sortOrder: z.number().int().min(0).optional(),

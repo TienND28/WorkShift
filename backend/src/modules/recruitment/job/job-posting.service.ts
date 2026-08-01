@@ -1,5 +1,7 @@
 import mongoose from "mongoose";
+import axios from "axios";
 import { JobPostingStatus } from "../../../common/enums/jobPostingStatus.enum.js";
+import { ENV } from "../../../config/env.js";
 import { ShiftDateStatus } from "../../../common/enums/shiftDateStatus.enum.js";
 import { ApiMessages } from "../../../constants/index.js";
 import {
@@ -8,6 +10,7 @@ import {
   NotFoundError,
 } from "../../../utils/errors.js";
 import { Position } from "./position/position.model.js";
+import { OrganizationPosition } from "../../organization/organizationPosition.model.js";
 import {
   Job,
   JobPosting,
@@ -323,10 +326,29 @@ export class JobPostingService {
       throw new BadRequestError("One or more positions are invalid");
     }
 
+    const orgPosIds = [
+      ...new Set(
+        data.jobs
+          .map((j) => j.organizationPositionId)
+          .filter((id): id is string => !!id),
+      ),
+    ];
+    if (orgPosIds.length > 0) {
+      const orgPosFound = await OrganizationPosition.countDocuments({
+        _id: { $in: orgPosIds },
+        organizationId,
+        isActive: true,
+      });
+      if (orgPosFound !== orgPosIds.length) {
+        throw new BadRequestError("One or more organization custom positions are invalid");
+      }
+    }
+
     const created = await Job.insertMany(
       data.jobs.map((j, index) => ({
         jobPostingId: posting._id,
         positionId: j.positionId,
+        organizationPositionId: j.organizationPositionId,
         title: j.title,
         description: j.description,
         sortOrder: j.sortOrder ?? index,
@@ -644,6 +666,7 @@ export class JobPostingService {
       id: job._id.toString(),
       jobPostingId: job.jobPostingId.toString(),
       positionId: job.positionId.toString(),
+      organizationPositionId: job.organizationPositionId?.toString() ?? null,
       position:
         pos && typeof pos === "object" && "code" in pos
           ? { id: pos._id?.toString(), code: pos.code, name: pos.name }
@@ -699,6 +722,96 @@ export class JobPostingService {
       workerId: s.workerId?.toString() ?? null,
       assignedAt: s.assignedAt ?? null,
       version: s.version,
+    };
+  }
+
+  async importSchedule(organizationId: string, fileBuffer: Buffer, mimeType: string) {
+    const aiServiceUrl = ENV.aiServiceUrl;
+    const formData = new FormData();
+    const fileBlob = new Blob([new Uint8Array(fileBuffer)], { type: mimeType });
+    formData.append("file", fileBlob, "schedule_file");
+
+    let parsedResult;
+    try {
+      const response = await axios.post(`${aiServiceUrl}/api/ai/parse-schedule`, formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      });
+      parsedResult = response.data;
+    } catch (err: any) {
+      throw new BadRequestError(`Không thể phân tích file bằng AI: ${err.response?.data?.detail || err.message}`);
+    }
+
+    if (!parsedResult || !parsedResult.rows) {
+      throw new BadRequestError("Dữ liệu bóc tách từ AI không hợp lệ.");
+    }
+
+    const catalogPositions = await Position.find({ isActive: { $ne: false } }).lean();
+    const defaultCatalogPos = catalogPositions[0];
+    if (!defaultCatalogPos) {
+      throw new BadRequestError("Hệ thống chưa có danh mục vị trí chuẩn.");
+    }
+
+    const orgIdObj = new mongoose.Types.ObjectId(organizationId);
+    const mappedRows = [];
+    let customIndex = 0;
+
+    for (const row of parsedResult.rows) {
+      const name = row.departmentName?.trim() || "Bộ phận tùy chỉnh";
+      
+      let orgPos = await OrganizationPosition.findOne({
+        organizationId: orgIdObj,
+        name: { $regex: new RegExp(`^${name}$`, "i") },
+      });
+
+      if (!orgPos) {
+        let matchedCatalogPos = null;
+        const normalizedName = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+        for (const catPos of catalogPositions) {
+          const normalizedCat = catPos.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+          if (normalizedName.includes(normalizedCat) || normalizedCat.includes(normalizedName)) {
+            matchedCatalogPos = catPos;
+            break;
+          }
+        }
+
+        const finalCatalogId = matchedCatalogPos ? matchedCatalogPos._id : defaultCatalogPos._id;
+
+        orgPos = await OrganizationPosition.create({
+          organizationId: orgIdObj,
+          name: name,
+          catalogPositionId: finalCatalogId,
+          isActive: true,
+        });
+      }
+
+      const cells: Record<string, { any: number; male: number; female: number }> = {};
+      if (row.cells) {
+        for (const [dateStr, cellVal] of Object.entries(row.cells)) {
+          const val = cellVal as any;
+          cells[dateStr] = {
+            any: Number(val?.any || 0),
+            male: Number(val?.male || 0),
+            female: Number(val?.female || 0),
+          };
+        }
+      }
+
+      mappedRows.push({
+        id: `imported-${Date.now()}-${customIndex++}`,
+        positionId: orgPos._id.toString(),
+        startTime: row.startTime || "08:00",
+        endTime: row.endTime || "16:00",
+        salary: Number(row.salary || 250000),
+        cells,
+      });
+    }
+
+    return {
+      dates: parsedResult.dates || [],
+      rows: mappedRows,
     };
   }
 }

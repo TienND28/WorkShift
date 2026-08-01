@@ -8,6 +8,7 @@ import {
   LogOut,
   MessageSquare,
   User,
+  Layers,
 } from "lucide-react";
 import { WorkShiftLogo } from "@/components/brand/WorkShiftLogo";
 import { useAuth } from "@/hooks/useAuth";
@@ -16,7 +17,8 @@ const navItems = [
   { label: "Tổng quan", path: "/employer/dashboard", icon: LayoutDashboard },
   { label: "Tạo bài đăng", path: "/employer/job-postings/new", icon: FilePlus2 },
   { label: "Bài đăng", path: "/employer/job-postings", icon: ClipboardList },
-  { label: "Tin nhắn", path: "/messages", icon: MessageSquare },
+  { label: "Cơ cấu bộ phận", path: "/profile/organization/positions", icon: Layers },
+  { label: "Tin nhắn", action: "chat", icon: MessageSquare },
   { label: "Thông tin cá nhân", path: "/profile/employer", icon: User },
   { label: "Thông tin doanh nghiệp", path: "/profile/organization", icon: Building2 },
 ];
@@ -54,10 +56,27 @@ export function EmployerSidebar() {
 
           {navItems.map((item) => {
             const Icon = item.icon;
+
+            if ("action" in item && item.action === "chat") {
+              return (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() =>
+                    window.dispatchEvent(new CustomEvent("workshift:open-chat"))
+                  }
+                  className="flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950"
+                >
+                  <Icon size={18} />
+                  {item.label}
+                </button>
+              );
+            }
+
             return (
               <NavLink
                 key={item.path}
-                to={item.path}
+                to={item.path || ""}
                 end={item.path === "/employer/job-postings"}
                 className={({ isActive }) =>
                   `flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition ${

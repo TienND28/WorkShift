@@ -1,5 +1,6 @@
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import type { ReactNode } from "react";
+import { ChatWidget } from "@/features/chat/components/ChatWidget";
 
 const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
@@ -20,6 +21,9 @@ export function AppProviders({ children }: AppProvidersProps) {
   }
 
   return (
-    <GoogleOAuthProvider clientId={clientId}>{children}</GoogleOAuthProvider>
+    <GoogleOAuthProvider clientId={clientId}>
+      {children}
+      <ChatWidget />
+    </GoogleOAuthProvider>
   );
 }

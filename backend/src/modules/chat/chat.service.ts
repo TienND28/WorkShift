@@ -1,5 +1,12 @@
-import { JwtPayload } from "jsonwebtoken";
 import mongoose from "mongoose";
+import { ProfileType } from "../../common/enums/profileType.enum.js";
+import {
+  BadRequestError,
+  ForbiddenError,
+  NotFoundError,
+} from "../../utils/errors.js";
+import type { JwtPayload } from "../../utils/jwt.js";
+import { JobPosting } from "../recruitment/job/model/jobPosting.model.js";
 import {
   ChatMessage,
   ChatMessageType,
@@ -8,155 +15,124 @@ import {
   ConversationParticipant,
   ConversationParticipantRole,
 } from "./chat.model.js";
-import { ProfileType } from "../../common/enums/profileType.enum.js";
-import {
-  BadRequestError,
-  ForbiddenError,
-  NotFoundError,
-} from "../../utils/errors.js";
-import { CreateConversationInput } from "./chat.schema.js";
-import { JobPosting } from "../recruitment/job/model/jobPosting.model.js";
+import type {
+  CreateConversationInput,
+  SendMessageInput,
+} from "./chat.schema.js";
 
-const toObjectId = (value: string) => new mongoose.Types.ObjectId(value);
-const uniqueIds = (value: string[]) =>
-  Array.from(new Set(value.filter(Boolean)));
+const toObjectId = (id: string) => new mongoose.Types.ObjectId(id);
+const uniqueIds = (ids: string[]) => Array.from(new Set(ids.filter(Boolean)));
 
 export class ChatService {
   private getRoleFromUser(user: JwtPayload): ConversationParticipantRole {
     if (user.isSystemAdmin) return ConversationParticipantRole.ADMIN;
-    if (user.profileTypes.includes(ProfileType.EMPLOYER))
+    if (user.profileTypes.includes(ProfileType.EMPLOYER)) {
       return ConversationParticipantRole.EMPLOYER;
-    if (user.profileTypes.includes(ProfileType.WORKER))
+    }
+    if (user.profileTypes.includes(ProfileType.WORKER)) {
       return ConversationParticipantRole.WORKER;
+    }
     return ConversationParticipantRole.MEMBER;
   }
 
   private async assertParticipant(userId: string, conversationId: string) {
     const participant = await ConversationParticipant.findOne({
-      conversationId: toObjectId(conversationId),
-      userId: toObjectId(userId),
+      conversationId,
+      userId,
+      leftAt: { $exists: false },
     });
+
     if (!participant) {
-      throw new ForbiddenError(
-        "Bạn không phải là thành viên của cuộc trò chuyện này"
-      );
+      throw new ForbiddenError("Bạn không có quyền truy cập cuộc trò chuyện này");
     }
 
     return participant;
   }
 
-  private async resolveParticipants(
+  private async resolveParticipantIds(
     user: JwtPayload,
     input: CreateConversationInput,
   ) {
-    const participantIds = uniqueIds([
-      user.userId,
-      ...(input.participantUserIds || []),
-    ]);
+    const participantIds = [user.userId, ...input.participantUserIds];
 
     if (
       input.contextType === ConversationContextType.JOB_POSTING &&
       input.contextId
     ) {
       const jobPosting = await JobPosting.findById(input.contextId);
-      if (!jobPosting) throw new NotFoundError("Không tìm thấy tin tuyển dụng");
-
+      if (!jobPosting) {
+        throw new NotFoundError("Không tìm thấy tin tuyển dụng");
+      }
       participantIds.push(jobPosting.posterId.toString());
     }
 
-    const finalParticipantIds = uniqueIds(participantIds);
-
-    if (finalParticipantIds.length < 2) {
-      throw new BadRequestError(
-        "Cuộc trò chuyện phải có ít nhất hai người tham gia"
-      );
+    const finalIds = uniqueIds(participantIds);
+    if (finalIds.length < 2) {
+      throw new BadRequestError("Cuộc trò chuyện cần ít nhất 2 người tham gia");
     }
 
-    return finalParticipantIds;
+    return finalIds;
   }
 
   async getMyConversations(user: JwtPayload) {
-    const participantions = await ConversationParticipant.find({
-      userId: toObjectId(user.userId),
+    const participations = await ConversationParticipant.find({
+      userId: user.userId,
       leftAt: { $exists: false },
     }).select("conversationId unreadCount lastReadAt role");
 
-    const conversationIds = participantions.map((item) => item.conversationId);
     const participationByConversation = new Map(
-      participantions.map((item) => [item.conversationId.toString(), item]),
+      participations.map((item) => [item.conversationId.toString(), item]),
     );
 
     const conversations = await Conversation.find({
-      _id: { $in: conversationIds },
+      _id: { $in: participations.map((item) => item.conversationId) },
     })
-      .populate("participantIds", "fullName avatarUrl email")
-      .populate("createdBy", "fullName avatarUrl email")
-      .populate("lastMessageSenderId", "fullName avatarUrl email");
+      .populate("participantIds", "fullName username avatarUrl email")
+      .populate("createdBy", "fullName username avatarUrl email")
+      .populate("lastMessageSenderId", "fullName username avatarUrl email")
+      .sort({ lastMessageAt: -1, updatedAt: -1 });
 
     return conversations.map((conversation) => ({
       conversation,
-      myParticipation: participationByConversation.get(
+      myParticipant: participationByConversation.get(
         conversation._id.toString(),
       ),
     }));
   }
 
-  private async createMessage(
-    user: JwtPayload,
-    conversationId: string,
-    payload: {
-      content: string;
-      type: ChatMessageType;
-      metadata?: Record<string, unknown>;
-    },
-  ) {
-    const message = await ChatMessage.create({
-      conversationId: toObjectId(conversationId),
-      senderId: toObjectId(user.userId),
-      content: payload.content,
-      type: payload.type,
-      ...(payload.metadata !== undefined ? { metadata: payload.metadata } : {}),
-    });
-
-    await Conversation.findByIdAndUpdate(conversationId, {
-      lastMessage: message.content,
-      lastMessageAt: message.createdAt,
-      lastMessageSenderId: message.senderId,
-    });
-
-    return message;
-  }
-
   async createConversation(user: JwtPayload, input: CreateConversationInput) {
-    const participantIds = await this.resolveParticipants(user, input);
+    const participantIds = await this.resolveParticipantIds(user, input);
+    const participantObjectIds = participantIds.map(toObjectId);
 
     const existingConversation =
       input.contextType && input.contextId
         ? await Conversation.findOne({
             contextType: input.contextType,
             contextId: input.contextId,
-            participantIds: { $all: participantIds.map(toObjectId) },
+            participantIds: { $all: participantObjectIds },
           })
         : null;
 
     if (existingConversation) {
-      return Conversation.findById(existingConversation._id)
-        .populate("participantIds", "fullName avatarUrl email")
-        .populate("createdBy", "fullName avatarUrl email");
+      return existingConversation
+        .populate("participantIds", "fullName username avatarUrl email")
+        .then((conversation) => ({
+          conversation,
+          created: false,
+        }));
     }
 
-    const conversation = await Conversation.create({
-      title: input.title ?? "Cuộc hội thoại mới",
+    const conversationPayload: Record<string, unknown> = {
       type: input.type,
-      ...(input.contextType !== undefined
-        ? { contextType: input.contextType }
-        : {}),
-      ...(input.contextId !== undefined
-        ? { contextId: toObjectId(input.contextId) }
-        : {}),
-      participantIds: participantIds.map(toObjectId),
+      participantIds: participantObjectIds,
       createdBy: toObjectId(user.userId),
-    });
+    };
+
+    if (input.title) conversationPayload.title = input.title;
+    if (input.contextType) conversationPayload.contextType = input.contextType;
+    if (input.contextId) conversationPayload.contextId = toObjectId(input.contextId);
+
+    const conversation = await Conversation.create(conversationPayload);
 
     await ConversationParticipant.insertMany(
       participantIds.map((participantId) => ({
@@ -195,134 +171,86 @@ export class ChatService {
       });
     }
 
-    return Conversation.findById(conversation._id)
-      .populate("participantIds", "fullName avatarUrl email")
-      .populate("createdBy", "fullName avatarUrl email");
-  }
-
-  async sendMessage(
-    user: JwtPayload,
-    conversationId: string,
-    payload: {
-      text: string;
-      type: ChatMessageType;
-      metadata?: Record<string, unknown>;
-    },
-  ) {
-    await this.assertParticipant(user.userId, conversationId);
-
-    const message = await this.createMessage(user, conversationId, {
-      content: payload.text,
-      type: payload.type,
-      metadata: payload.metadata,
-    });
-
-    await ConversationParticipant.updateMany(
-      {
-        conversationId: toObjectId(conversationId),
-        userId: { $ne: toObjectId(user.userId) },
-      },
-      {
-        $inc: { unreadCount: 1 },
-      },
-    );
-
-    const populatedMessage = await ChatMessage.findById(message._id)
-      .populate("senderId", "fullName avatarUrl email");
-
-    const conversation = await Conversation.findById(conversationId).select("participantIds");
-    const participantIds = conversation ? conversation.participantIds.map(id => id.toString()) : [];
+    const populated = await Conversation.findById(conversation._id)
+      .populate("participantIds", "fullName username avatarUrl email")
+      .populate("createdBy", "fullName username avatarUrl email");
 
     return {
-      message: populatedMessage!,
-      participantIds,
+      conversation: populated,
+      created: true,
     };
   }
 
   async getMessages(
     user: JwtPayload,
     conversationId: string,
-    page: number = 1,
-    limit: number = 20,
+    page: number,
+    limit: number,
   ) {
     await this.assertParticipant(user.userId, conversationId);
 
     const skip = (page - 1) * limit;
-
-    const messages = await ChatMessage.find({
-      conversationId: toObjectId(conversationId),
-    })
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit)
-      .populate("senderId", "fullName avatarUrl email");
-
-    const total = await ChatMessage.countDocuments({
-      conversationId: toObjectId(conversationId),
-    });
+    const [items, total] = await Promise.all([
+      ChatMessage.find({ conversationId })
+        .populate("senderId", "fullName username avatarUrl email")
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit),
+      ChatMessage.countDocuments({ conversationId }),
+    ]);
 
     return {
-      messages: messages.reverse(),
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-      },
+      items: items.reverse(),
+      total,
     };
   }
 
-  async markAsRead(user: JwtPayload, conversationId: string) {
-    const participant = await ConversationParticipant.findOneAndUpdate(
-      {
-        conversationId: toObjectId(conversationId),
-        userId: toObjectId(user.userId),
-      },
-      {
-        $set: {
-          unreadCount: 0,
-          lastReadAt: new Date(),
-        },
-      },
-      { new: true },
-    );
-
-    if (!participant) {
-      throw new ForbiddenError(
-        "Bạn không phải là thành viên của cuộc trò chuyện này"
-      );
-    }
-
-    const conversation = await Conversation.findById(conversationId).select("participantIds");
-    const participantIds = conversation ? conversation.participantIds.map(id => id.toString()) : [];
-
-    return {
-      participant,
-      participantIds,
-    };
-  }
-
-  async getConversationDetails(user: JwtPayload, conversationId: string) {
+  async createMessage(
+    user: JwtPayload,
+    conversationId: string,
+    input: SendMessageInput,
+  ) {
     await this.assertParticipant(user.userId, conversationId);
 
-    const conversation = await Conversation.findById(conversationId)
-      .populate("participantIds", "fullName avatarUrl email")
-      .populate("createdBy", "fullName avatarUrl email")
-      .populate("lastMessageSenderId", "fullName avatarUrl email");
-
+    const conversation = await Conversation.findById(conversationId);
     if (!conversation) {
       throw new NotFoundError("Không tìm thấy cuộc trò chuyện");
     }
 
-    const myParticipation = await ConversationParticipant.findOne({
+    const messagePayload: Record<string, unknown> = {
       conversationId: toObjectId(conversationId),
-      userId: toObjectId(user.userId),
-    });
-
-    return {
-      conversation,
-      myParticipation,
+      senderId: toObjectId(user.userId),
+      content: input.content,
+      type: input.type,
     };
+
+    if (input.metadata) messagePayload.metadata = input.metadata;
+
+    const message = await ChatMessage.create(messagePayload);
+
+    conversation.lastMessage = input.content;
+    conversation.lastMessageAt = message.createdAt;
+    conversation.lastMessageSenderId = toObjectId(user.userId);
+    await conversation.save();
+
+    await ConversationParticipant.updateMany(
+      {
+        conversationId,
+        userId: { $ne: toObjectId(user.userId) },
+        leftAt: { $exists: false },
+      },
+      { $inc: { unreadCount: 1 } },
+    );
+
+    return message.populate("senderId", "fullName username avatarUrl email");
+  }
+
+  async markAsRead(user: JwtPayload, conversationId: string) {
+    const participant = await this.assertParticipant(user.userId, conversationId);
+    participant.unreadCount = 0;
+    participant.lastReadAt = new Date();
+    await participant.save();
+    return participant;
   }
 }
 

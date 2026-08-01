@@ -36,6 +36,8 @@ export const envSchema = z.object({
     .enum(["true", "false"])
     .default("true")
     .transform((v) => v === "true"),
+
+  AI_SERVICE_URL: z.string().default("http://localhost:5001"),
 });
 
 export type EnvSchema = z.infer<typeof envSchema>;

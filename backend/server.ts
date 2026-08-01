@@ -23,6 +23,8 @@ import locationRoutes from "./src/modules/location/location.routes.js";
 import catalogRoutes from "./src/modules/catalog/catalog.routes.js";
 import industryRoutes from "./src/modules/organization/industry/industry.routes.js";
 import positionRoutes from "./src/modules/recruitment/job/position/position.routes.js";
+import jobPostingPublicRoutes from "./src/modules/recruitment/job/job-posting-public.routes.js";
+import chatRoutes from "./src/modules/chat/chat.routes.js";
 
 validateEnv();
 
@@ -74,6 +76,8 @@ app.use("/api/locations", locationRoutes); // Tỉnh / quận / phường (đị
 app.use("/api/catalog", catalogRoutes); // Danh mục công khai (ngành, vị trí) cho onboarding
 app.use("/api/industries", industryRoutes); // CRUD ngành nghề (admin)
 app.use("/api/positions", positionRoutes); // CRUD vị trí công việc (admin)
+app.use("/api/job-postings", jobPostingPublicRoutes); // Bảng tin tuyển dụng công khai
+app.use("/api/chat", chatRoutes); // Tin nhắn và cuộc trò chuyện
 
 if (ENV.nodeEnv === "production") {
   app.use(express.static(path.join(__dirname, "../frontend/dist")));

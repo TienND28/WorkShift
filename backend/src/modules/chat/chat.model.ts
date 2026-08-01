@@ -50,7 +50,7 @@ export interface IConversation {
   updatedAt: Date;
 }
 
-export interface IconversationParticipant {
+export interface IConversationParticipant {
   _id: mongoose.Types.ObjectId;
   conversationId: mongoose.Types.ObjectId;
   userId: mongoose.Types.ObjectId;
@@ -69,14 +69,14 @@ export interface IChatMessage {
   senderId: mongoose.Types.ObjectId;
   content: string;
   type: ChatMessageType;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   createdAt: Date;
   updatedAt: Date;
 }
 
 const ConversationSchema = new Schema<IConversation>(
   {
-    title: { type: String, trim: true, maxlength: 255 },
+    title: { type: String, trim: true, maxlength: 160 },
     type: {
       type: String,
       enum: Object.values(ConversationType),
@@ -115,7 +115,7 @@ const ConversationSchema = new Schema<IConversation>(
 ConversationSchema.index({ participantIds: 1, lastMessageAt: -1 });
 ConversationSchema.index({ type: 1, contextType: 1, contextId: 1 });
 
-const ConversationParticipantSchema = new Schema<IconversationParticipant>(
+const ConversationParticipantSchema = new Schema<IConversationParticipant>(
   {
     conversationId: {
       type: Schema.Types.ObjectId,
@@ -147,8 +147,7 @@ ConversationParticipantSchema.index(
   { conversationId: 1, userId: 1 },
   { unique: true },
 );
-
-ConversationParticipantSchema.index({ userId: 1, unreadCount: -1 });
+ConversationParticipantSchema.index({ userId: 1, leftAt: 1, updatedAt: -1 });
 
 const ChatMessageSchema = new Schema<IChatMessage>(
   {
@@ -178,9 +177,16 @@ const ChatMessageSchema = new Schema<IChatMessage>(
 
 ChatMessageSchema.index({ conversationId: 1, createdAt: -1 });
 
-export const Conversation = mongoose.model<IConversation>("Conversation", ConversationSchema);
-export const ConversationParticipant = mongoose.model<IconversationParticipant>(
-  "ConversationParticipant",
-  ConversationParticipantSchema,
+export const Conversation = mongoose.model<IConversation>(
+  "Conversation",
+  ConversationSchema,
 );
-export const ChatMessage = mongoose.model<IChatMessage>("ChatMessage", ChatMessageSchema);
+export const ConversationParticipant =
+  mongoose.model<IConversationParticipant>(
+    "ConversationParticipant",
+    ConversationParticipantSchema,
+  );
+export const ChatMessage = mongoose.model<IChatMessage>(
+  "ChatMessage",
+  ChatMessageSchema,
+);

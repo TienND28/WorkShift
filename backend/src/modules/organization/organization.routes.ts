@@ -8,12 +8,15 @@ import {
   organizationIdParamSchema,
   updateMemberRoleSchema,
   updateOrganizationSchema,
+  createOrganizationPositionSchema,
+  updateOrganizationPositionSchema,
 } from "./organization.schema.js";
 import {
   requireOrganizationManager,
   requireOrganizationMember,
 } from "./organization.middleware.js";
 import { OrganizationController } from "./organization.controller.js";
+import { OrganizationPositionController } from "./organizationPosition.controller.js";
 import jobPostingRoutes from "../recruitment/job/job-posting.routes.js";
 
 /** /api/organizations — quản lý tổ chức / doanh nghiệp tuyển dụng */
@@ -92,6 +95,33 @@ router.patch(
   ValidationPipe(updateMemberRoleSchema),
   requireOrganizationManager,
   OrganizationController.updateMemberRole,
+);
+
+// Custom positions management routes
+router.get(
+  "/:organizationId/positions",
+  requireOrganizationMember,
+  OrganizationPositionController.list,
+);
+
+router.post(
+  "/:organizationId/positions",
+  ValidationPipe(createOrganizationPositionSchema),
+  requireOrganizationManager,
+  OrganizationPositionController.create,
+);
+
+router.put(
+  "/:organizationId/positions/:positionId",
+  ValidationPipe(updateOrganizationPositionSchema),
+  requireOrganizationManager,
+  OrganizationPositionController.update,
+);
+
+router.delete(
+  "/:organizationId/positions/:positionId",
+  requireOrganizationManager,
+  OrganizationPositionController.delete,
 );
 
 // Tin tuyển dụng / ca làm của tổ chức → /api/organizations/:id/job-postings/...

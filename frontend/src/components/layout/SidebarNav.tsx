@@ -125,8 +125,11 @@ export function SidebarNav() {
     {
       icon: <IconMessage />,
       label: "Tin nhắn",
-      path: "/messages",
-      active: location.pathname.startsWith("/messages"),
+      active: false,
+      onClick: () =>
+        requireAuth(() =>
+          window.dispatchEvent(new CustomEvent("workshift:open-chat")),
+        ),
     },
     {
       icon: <IconBell />,
