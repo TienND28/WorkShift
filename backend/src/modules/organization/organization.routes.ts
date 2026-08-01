@@ -29,7 +29,7 @@ const handleLogoUpload = (
   res: Response,
   next: NextFunction,
 ) => {
-  uploadOrganizationLogo(req, res, (err) => {
+  uploadOrganizationLogo(req, res, (err: any) => {
     if (err) return next(err);
     next();
   });
