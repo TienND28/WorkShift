@@ -1,5 +1,5 @@
 import type { HomeJob } from "@/features/home/components/HomeJobCard";
-import { apiClient } from "@/lib/api/client";
+import { apiClient, apiUpload } from "@/lib/api/client";
 
 export type GenderRequirement = "MALE" | "FEMALE" | "OTHER" | "ANY";
 export type JobPostingStatus = "DRAFT" | "PUBLISHED" | "CLOSED" | "EXPIRED";
@@ -150,7 +150,7 @@ export const jobPostingApi = {
   importSchedule(organizationId: string, file: File) {
     const formData = new FormData();
     formData.append("file", file);
-    return apiClient<{
+    return apiUpload<{
       dates: string[];
       rows: Array<{
         id: string;
@@ -160,10 +160,6 @@ export const jobPostingApi = {
         salary: number;
         cells: Record<string, { any: number; male: number; female: number }>;
       }>;
-    }>(`/organizations/${organizationId}/job-postings/import-schedule`, {
-      method: "POST",
-      body: formData,
-      // Note: fetch automatically handles boundaries when body is FormData, so we must not set Content-Type manually.
-    });
+    }>(`/organizations/${organizationId}/job-postings/import-schedule`, formData);
   },
 };
