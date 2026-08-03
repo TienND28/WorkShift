@@ -61,6 +61,11 @@ const EmployerJobPostingsPage = lazy(() =>
     default: m.EmployerJobPostingsPage,
   })),
 );
+const EmployerJobPostingManagePage = lazy(() =>
+  import("@/features/employer/pages/EmployerJobPostingManagePage").then((m) => ({
+    default: m.EmployerJobPostingManagePage,
+  })),
+);
 const EmployerProfilePage = lazy(() =>
   import("@/features/profile/pages/employer/EmployerProfilePage").then((m) => ({
     default: m.EmployerProfilePage,
@@ -232,6 +237,14 @@ export function AppRouter() {
               element={
                 <ProtectedRoute>
                   <EmployerJobPostingsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/employer/job-postings/:postingId"
+              element={
+                <ProtectedRoute>
+                  <EmployerJobPostingManagePage />
                 </ProtectedRoute>
               }
             />

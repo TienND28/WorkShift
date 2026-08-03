@@ -84,6 +84,12 @@ const formatDateHeader = (dateKey: string) =>
     month: "short",
   }).format(new Date(`${dateKey}T00:00:00`));
 
+const dayName = (dateStr: string) => {
+  const datePart = dateStr.slice(0, 10);
+  const names = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+  return names[new Date(`${datePart}T00:00:00`).getDay()];
+};
+
 const weekdayOf = (dateKey: string) =>
   new Date(`${dateKey}T00:00:00Z`).getUTCDay();
 
@@ -91,17 +97,44 @@ const cellTotal = (cell: DemandCell) => cell.any + cell.male + cell.female;
 
 const demandParts = [
   { key: "any", label: "Chung", shortLabel: "T" },
-  { key: "male", label: "Nam", shortLabel: "Nam" },
+  { key: "male", label: "Nam", shortLabel: "N" },
   { key: "female", label: "Nữ", shortLabel: "Nữ" },
 ] as const;
 
+const activeStyles = {
+  any: {
+    bg: "bg-[#EAF8F0]",
+    border: "border-[#BDEBD0]",
+    text: "text-[#009643]",
+  },
+  male: {
+    bg: "bg-blue-50",
+    border: "border-blue-200",
+    text: "text-blue-600",
+  },
+  female: {
+    bg: "bg-rose-50",
+    border: "border-rose-200",
+    text: "text-rose-600",
+  },
+} as const;
+
 const rowColors = [
-  "rgba(250, 249, 242, 0.6)", // Light Amber
-  "rgba(255, 245, 245, 0.6)", // Light Rose
-  "rgba(250, 240, 230, 0.5)", // Light Orange/Almond
-  "rgba(240, 248, 255, 0.6)", // Light Blue/AliceBlue
-  "rgba(244, 253, 247, 0.5)", // Light Emerald
-  "rgba(240, 255, 255, 0.6)", // Light Cyan/Azure
+  "rgba(243, 237, 224, 0.8)", // Soft beige
+  "rgba(250, 219, 216, 0.8)", // Soft pink
+  "rgba(253, 235, 208, 0.8)", // Soft orange
+  "rgba(214, 234, 248, 0.8)", // Soft blue
+  "rgba(224, 242, 241, 0.8)", // Soft teal
+  "rgba(232, 248, 245, 0.8)", // Soft mint
+  "rgba(235, 245, 251, 0.8)", // Soft sky
+  "rgba(245, 238, 248, 0.8)", // Soft lavender
+  "rgba(252, 243, 207, 0.8)", // Soft yellow
+  "rgba(234, 250, 241, 0.8)", // Soft green
+  "rgba(244, 246, 247, 0.8)", // Soft gray/silver
+  "rgba(253, 235, 230, 0.8)", // Soft rose peach
+  "rgba(232, 240, 254, 0.8)", // Soft indigo
+  "rgba(254, 237, 222, 0.8)", // Soft light amber
+  "rgba(229, 231, 235, 0.8)", // Soft cool gray
 ];
 
 function createInitialRows(todayKey: string): TemplateRow[] {
@@ -463,7 +496,7 @@ export function JobPostingCreatePage() {
         }
         
         let useSystem = importedColors.length === 0;
-        for (const [col, count] of colorCounts.entries()) {
+        for (const [, count] of colorCounts.entries()) {
           if (count > 5) {
             useSystem = true;
             break;
@@ -628,6 +661,19 @@ export function JobPostingCreatePage() {
     }
     if (validRows.some((row) => row.salary < 0))
       return "Mức lương không hợp lệ.";
+    
+    // Validate dates không được trong quá khứ
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const pastDates = dates.filter((dateStr) => {
+      const date = new Date(`${dateStr}T00:00:00`);
+      return date < today;
+    });
+    if (pastDates.length > 0) {
+      const pastDatesList = pastDates.map(d => new Intl.DateTimeFormat("vi-VN", {dateStyle: "short"}).format(new Date(`${d}T00:00:00`))).join(", ");
+      return `Ngày không được trong quá khứ: ${pastDatesList}`;
+    }
+    
     return "";
   };
 
@@ -667,7 +713,7 @@ export function JobPostingCreatePage() {
         },
       );
       const jobByPosition = new Map(
-        createdJobs.map((job) => [job.positionId, job]),
+        createdJobs.map((job) => [job.organizationPositionId || job.positionId, job]),
       );
 
       for (const row of rows) {
@@ -1002,9 +1048,18 @@ export function JobPostingCreatePage() {
                     <span className="h-2.5 w-2.5 rounded bg-slate-50 ring-1 ring-slate-200" />
                     Bộ phận
                   </span>
-                  <span>T = chung</span>
-                  <span>N = nam</span>
-                  <span>Nữ = nữ</span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#009643]" />
+                    T = chung
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-2.5 w-2.5 rounded-full bg-blue-500" />
+                    N = nam
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
+                    Nữ = nữ
+                  </span>
                 </div>
               </div>
 
@@ -1023,17 +1078,20 @@ export function JobPostingCreatePage() {
                           key={date}
                           className="w-[100px] min-w-[100px] border border-slate-500 px-2 py-2 bg-slate-700"
                         >
-                          <div className="flex items-center justify-center gap-1">
-                            <span>{formatDateHeader(date)}</span>
-                            <button
-                              type="button"
-                              onClick={() => removeDate(date)}
-                              disabled={dates.length === 1}
-                              className="rounded p-1 text-white/70 hover:bg-white/15 hover:text-white disabled:pointer-events-none disabled:opacity-30"
-                              title="Xóa ngày"
-                            >
-                              <Trash2 size={12} />
-                            </button>
+                          <div className="flex flex-col items-center justify-center gap-0.5">
+                            <p className="text-[10px] font-bold opacity-60">{dayName(date)}</p>
+                            <div className="flex items-center gap-1">
+                              <span>{formatDateHeader(date)}</span>
+                              <button
+                                type="button"
+                                onClick={() => removeDate(date)}
+                                disabled={dates.length === 1}
+                                className="rounded p-1 text-white/70 hover:bg-white/15 hover:text-white disabled:pointer-events-none disabled:opacity-30"
+                                title="Xóa ngày"
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
                           </div>
                         </th>
                       ))}
@@ -1047,8 +1105,7 @@ export function JobPostingCreatePage() {
                   </thead>
                   <tbody>
                     {groupedRows.map(({ positionId, rows: subRows }, groupIndex) => {
-                      const originalColor = subRows[0]?.color;
-                      const rowBgColor = originalColor || rowColors[groupIndex % rowColors.length];
+                      const rowBgColor = rowColors[groupIndex % rowColors.length];
                       return subRows.map((row, shiftIndex) => (
                         <tr
                           key={row.id}
@@ -1176,44 +1233,66 @@ export function JobPostingCreatePage() {
                                 key={date}
                                 className="w-[100px] min-w-[100px] border border-slate-300 p-1 align-middle text-center bg-[var(--row-bg)] group-hover:bg-slate-100/40 transition-colors"
                               >
-                                <div className="grid grid-cols-3 gap-1">
-                                  {demandParts.map((part) => {
-                                    const val = cell[part.key] || 0;
-                                    const hasVal = val > 0;
-                                    return (
-                                      <label
-                                        key={part.key}
-                                        className={`min-w-0 rounded-md py-1 border transition-all flex flex-col items-center justify-center cursor-pointer ${
-                                          hasVal
-                                            ? "bg-[#EAF8F0] border-[#BDEBD0] text-[#009643]"
-                                            : "bg-white/30 border-transparent hover:bg-white hover:border-slate-200 text-slate-400"
-                                        }`}
-                                        title={part.label}
-                                      >
-                                        <span className={`block text-center text-[9px] font-extrabold ${
-                                          hasVal ? "text-[#009643]/70" : "text-slate-400"
-                                        }`}>
-                                          {part.shortLabel}
-                                        </span>
-                                        <input
-                                          type="number"
-                                          min={0}
-                                          value={val || ""}
-                                          onChange={(event) =>
-                                            updateCell(
-                                              row.id,
-                                              date,
-                                              part.key,
-                                              numberOrZero(event.target.value),
-                                            )
-                                          }
-                                          className={`h-6 w-full bg-transparent text-center text-xs font-bold outline-none border-b border-transparent ${
-                                            hasVal ? "text-[#009643]" : "text-slate-500 focus:text-slate-800 focus:border-slate-300"
+                                <div className="group/cell w-full min-h-[28px] flex flex-col justify-center items-center">
+                                  {/* Pills Layout (Reading State) */}
+                                  <div className="flex flex-col items-center justify-center gap-1 w-full group-hover/cell:hidden group-focus-within/cell:hidden">
+                                    {demandParts.map((part) => {
+                                      const val = cell[part.key] || 0;
+                                      if (val === 0) return null;
+                                      const styles = activeStyles[part.key];
+                                      const isChung = part.key === "any";
+                                      return (
+                                        <div
+                                          key={part.key}
+                                          className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0 flex items-center justify-center gap-0.5 ${styles.bg} ${styles.border} ${styles.text}`}
+                                        >
+                                          <span>{val}</span>
+                                          {!isChung && <span className="opacity-90">{part.label.toLowerCase()}</span>}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+
+                                  {/* Edit Layout (Writing State) */}
+                                  <div className="hidden group-hover/cell:flex group-focus-within/cell:flex items-center justify-center gap-1 w-full">
+                                    {demandParts.map((part) => {
+                                      const val = cell[part.key] || 0;
+                                      const hasVal = val > 0;
+                                      const styles = activeStyles[part.key];
+
+                                      return (
+                                        <label
+                                          key={part.key}
+                                          className={`w-7 h-7 shrink-0 rounded-md border transition-all flex items-center justify-center cursor-pointer ${
+                                            hasVal
+                                              ? `${styles.bg} ${styles.border} ${styles.text}`
+                                              : "bg-white/30 border-transparent hover:bg-white hover:border-slate-300 text-slate-400 focus-within:border-[#00B14F]/40 focus-within:bg-white focus-within:shadow-sm"
                                           }`}
-                                        />
-                                      </label>
-                                    );
-                                  })}
+                                          title={part.label}
+                                        >
+                                          <input
+                                            type="number"
+                                            min={0}
+                                            value={val || ""}
+                                            placeholder={part.shortLabel}
+                                            onChange={(event) =>
+                                              updateCell(
+                                                row.id,
+                                                date,
+                                                part.key,
+                                                numberOrZero(event.target.value),
+                                              )
+                                            }
+                                            className={`p-0 w-full h-full bg-transparent text-center text-xs font-extrabold outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none select-all ${
+                                              hasVal
+                                                ? styles.text
+                                                : "text-slate-400 placeholder:text-slate-400 placeholder:opacity-100 placeholder:font-extrabold focus:text-slate-800"
+                                            }`}
+                                          />
+                                        </label>
+                                      );
+                                    })}
+                                  </div>
                                 </div>
                               </td>
                             );
@@ -1238,9 +1317,6 @@ export function JobPostingCreatePage() {
                               />
                               <span className="text-xs font-extrabold text-slate-400">/ca</span>
                             </div>
-                            <p className="mt-1 text-center text-[10px] font-semibold text-slate-400">
-                              {formatMoney(row.salary)}
-                            </p>
                           </td>
                           <td
                             className="border border-slate-300 p-2 w-[70px] min-w-[70px] bg-[var(--row-bg)] group-hover:bg-slate-100/40 transition-colors"

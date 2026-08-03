@@ -20,7 +20,7 @@ const timeSchema = z
 
   .string()
 
-  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Time must be in HH:mm format");
+  .regex(/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/, "Time must be in HH:mm format");
 
 
 

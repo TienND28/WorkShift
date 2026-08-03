@@ -1,96 +1,19 @@
+import { useEffect, useState } from "react";
 import {
-  Bell,
   BriefcaseBusiness,
   CalendarClock,
   CheckCircle2,
-  ChevronRight,
   Clock3,
-  MessageSquare,
   Plus,
-  Search,
   Sparkles,
-  Users,
+  Loader2,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { EmployerSidebar } from "@/components/layout/EmployerSidebar";
-import { WorkShiftLogo } from "@/components/brand/WorkShiftLogo";
 import { useAuth } from "@/hooks/useAuth";
-
-const metrics = [
-  {
-    label: "Ca đang tuyển",
-    value: "14",
-    change: "+2 hôm nay",
-    note: "5 ca cần chốt trong 24h",
-  },
-  {
-    label: "Ứng viên đang xử lý",
-    value: "84",
-    change: "12 hồ sơ mới",
-    note: "Bao gồm ca linh hoạt và vị trí dài hạn",
-  },
-  {
-    label: "Lịch phỏng vấn",
-    value: "6",
-    change: "3 hôm nay",
-    note: "2 vị trí toàn thời gian",
-  },
-  {
-    label: "Thời gian tuyển TB",
-    value: "12d",
-    change: "-15%",
-    note: "Tốt hơn kỳ trước",
-  },
-];
-
-const casualShifts = [
-  {
-    title: "Nhân viên sự kiện",
-    location: "Trung tâm hội nghị quận 1",
-    time: "08:00 - 16:00",
-    filled: "4/4",
-    status: "Đã đủ người",
-  },
-  {
-    title: "Nhân viên kho ca đêm",
-    location: "Kho phía Tây",
-    time: "22:00 - 06:00",
-    filled: "2/8",
-    status: "Cần gấp",
-  },
-];
-
-const careerRoles = [
-  {
-    title: "Trưởng nhóm thiết kế trải nghiệm",
-    type: "Toàn thời gian",
-    stage: "Đang phỏng vấn",
-    salary: "Thỏa thuận",
-    candidates: 24,
-  },
-  {
-    title: "Quản lý vận hành",
-    type: "Toàn thời gian",
-    stage: "Đề nghị nhận việc",
-    salary: "Thỏa thuận",
-    candidates: 18,
-  },
-];
-
-const interviews = [
-  {
-    name: "Alex Rivera",
-    role: "Thiết kế sản phẩm",
-    time: "14:00",
-    round: "Trao đổi hồ sơ năng lực",
-  },
-  {
-    name: "Maya Patel",
-    role: "Trưởng nhóm vận hành hệ thống",
-    time: "16:30",
-    round: "Vòng cuối",
-  },
-];
+import { jobPostingApi, type JobPosting } from "@/lib/api/job-posting.api";
+import { organizationApi, type Organization } from "@/lib/api/organization.api";
+import { employerApi } from "@/lib/api/employer.api";
 
 const activities = [
   "3 nhân sự đã xác nhận có mặt tại trung tâm hội nghị quận 1",
@@ -98,112 +21,131 @@ const activities = [
   "Ca trưởng kho đang chờ xác nhận ứng viên",
 ];
 
-function StatCard({
-  label,
-  value,
-  change,
-  note,
-}: {
-  label: string;
-  value: string;
-  change: string;
-  note: string;
-}) {
-  return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300">
-      <p className="text-[12px] font-semibold text-slate-500">{label}</p>
-      <div className="mt-2 flex items-end gap-2">
-        <span className="text-3xl font-bold tracking-tight text-slate-950">
-          {value}
-        </span>
-        <span className="pb-1 text-xs font-semibold text-[#009643]">
-          {change}
-        </span>
-      </div>
-      <p className="mt-2 text-xs text-slate-500">{note}</p>
-    </div>
-  );
-}
-
-function Panel({
-  title,
-  action,
-  children,
-}: {
-  title: string;
-  action?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-base font-bold text-slate-950">{title}</h2>
-        {action ? (
-          <button className="text-xs font-bold text-[#0A4B3E] hover:text-[#009643]">
-            {action}
-          </button>
-        ) : null}
-      </div>
-      {children}
-    </section>
-  );
-}
-
 export function EmployerDashboardPage() {
   const { user } = useAuth();
   const displayName = user?.fullName?.split(" ")[0] || "bạn";
 
+  const [loading, setLoading] = useState(true);
+  const [organizations, setOrganizations] = useState<Organization[]>([]);
+  const [organizationId, setOrganizationId] = useState("");
+  const [postings, setPostings] = useState<JobPosting[]>([]);
+
+  useEffect(() => {
+    let mounted = true;
+    Promise.all([
+      organizationApi.listMine(),
+      employerApi.getProfile().catch(() => null),
+    ])
+      .then(([orgItems, profile]) => {
+        if (!mounted) return;
+        setOrganizations(orgItems);
+        const defaultOrg = profile?.defaultOrganizationId ?? orgItems[0]?.id ?? "";
+        setOrganizationId(defaultOrg);
+      })
+      .catch((err) => {
+        console.error("Không tải được thông tin tổ chức", err);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const fetchDashboardData = async (orgId: string) => {
+    if (!orgId) return;
+    try {
+      const list = await jobPostingApi.list(orgId);
+      setPostings(list);
+    } catch (err) {
+      console.error("Lỗi tải danh sách bài đăng cho dashboard:", err);
+    }
+  };
+
+  useEffect(() => {
+    if (!organizationId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    fetchDashboardData(organizationId).finally(() => setLoading(false));
+  }, [organizationId]);
+
+  // Compute real metrics
+  const activePostingsCount = postings.filter((p) => p.status === "PUBLISHED").length;
+  const draftPostingsCount = postings.filter((p) => p.status === "DRAFT").length;
+  const totalApplications = postings.reduce((sum, p) => sum + (p.applicationCount || 0), 0);
+  const totalViews = postings.reduce((sum, p) => sum + (p.viewCount || 0), 0);
+
+  const metrics = [
+    {
+      label: "Bài đăng đang tuyển",
+      value: activePostingsCount.toString(),
+      change: "Đang hoạt động",
+      note: "Hiển thị công khai trên app",
+    },
+    {
+      label: "Ứng viên đã nộp",
+      value: totalApplications.toString(),
+      change: "Tổng lượt nộp",
+      note: "Ca linh hoạt & vị trí khác",
+    },
+    {
+      label: "Lượt xem tin tuyển",
+      value: totalViews.toLocaleString(),
+      change: "Tổng lượt xem",
+      note: "Được cập nhật theo thời gian thực",
+    },
+    {
+      label: "Tin nháp chưa đăng",
+      value: draftPostingsCount.toString(),
+      change: "Bản nháp",
+      note: "Cần cấu hình & xuất bản",
+    },
+  ];
+
+  const currentOrg = organizations.find((o) => o.id === organizationId);
+  const orgName = currentOrg?.name || "Tổ chức hoạt động";
+
   return (
-    <div className="min-h-dvh bg-white text-slate-950">
+    <div className="min-h-dvh bg-slate-50/50 text-slate-950">
       <div className="flex">
         <EmployerSidebar />
 
         <main className="min-w-0 flex-1">
           <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
-            <div className="mx-auto flex h-16 max-w-[1180px] items-center gap-4 px-4 sm:px-6">
-              <a href="/" className="flex items-center gap-2 sm:hidden">
-                <WorkShiftLogo size="sm" />
-                <span className="text-sm font-bold">WorkShift</span>
-              </a>
+            <div className="mx-auto flex h-16 max-w-[1180px] items-center justify-between gap-4 px-4 sm:px-6">
+              <div className="flex items-center gap-4">
+                <div>
+                  <p className="text-xs font-semibold text-[#0A4B3E]">
+                    Quản lý tuyển dụng
+                  </p>
+                  <h1 className="text-base font-bold text-slate-950">
+                    Tổng quan
+                  </h1>
+                </div>
 
-              <nav className="hidden items-center gap-1 md:flex">
-                <button className="rounded-md bg-[#00B14F] px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#009643]">
-                  Tổng quan
-                </button>
-                <button className="rounded-md px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-[#0A4B3E]">
-                  Ca linh hoạt
-                </button>
-                <button className="rounded-md px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-[#0A4B3E]">
-                  Tuyển dài hạn
-                </button>
-                <button className="rounded-md px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-[#0A4B3E]">
-                  Ứng viên
-                </button>
-              </nav>
+                {organizations.length > 1 && (
+                  <select
+                    value={organizationId}
+                    onChange={(e) => setOrganizationId(e.target.value)}
+                    className="h-9 rounded-md border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 outline-none focus:border-[#009643] cursor-pointer"
+                  >
+                    {organizations.map((org) => (
+                      <option key={org.id} value={org.id}>
+                        {org.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
 
-              <div className="ml-auto flex items-center gap-2">
+              <div className="flex items-center gap-2">
                 <Link
                   to="/employer/job-postings/new"
-                  className="hidden h-10 items-center gap-2 rounded-md bg-[#00B14F] px-4 text-sm font-bold text-white shadow-sm hover:bg-[#009643] sm:inline-flex"
+                  className="inline-flex h-10 items-center gap-2 rounded-md bg-[#00B14F] px-4 text-sm font-bold text-white shadow-sm hover:bg-[#009643] transition-colors"
                 >
                   <Plus size={16} />
-                  Đăng tuyển
+                  Tạo bài đăng
                 </Link>
-                <button className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-[#0A4B3E] hover:bg-slate-100">
-                  <Bell size={18} />
-                </button>
-                <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-sm font-bold text-[#0A4B3E]">
-                  {user?.avatarUrl ? (
-                    <img
-                      src={user.avatarUrl}
-                      alt={user.username}
-                      className="h-full w-full object-cover"
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : (
-                    displayName.charAt(0).toUpperCase()
-                  )}
-                </div>
               </div>
             </div>
           </header>
@@ -212,226 +154,159 @@ export function EmployerDashboardPage() {
             <div className="min-w-0 space-y-6">
               <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                  <p className="text-sm font-semibold text-[#0A4B3E]">
-                    Bảng điều khiển tuyển dụng
+                  <p className="text-xs font-bold text-[#00B14F] uppercase tracking-wider">
+                    {orgName}
                   </p>
-                  <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-950">
+                  <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950">
                     Chào mừng trở lại, {displayName}
                   </h1>
-                  <p className="mt-2 max-w-2xl text-sm text-slate-600">
-                    Theo dõi ca làm ngắn hạn, danh sách ứng viên và các vị trí dài hạn
-                    trong cùng một nơi.
+                  <p className="mt-1 text-sm text-slate-600">
+                    Theo dõi tin tuyển dụng, lượt xem và quản lý số lượng ca làm việc dễ dàng.
                   </p>
-                </div>
-
-                <div className="flex gap-2">
-                  <button className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-sm font-bold text-slate-700 hover:bg-slate-100">
-                    <Search size={16} />
-                    Tìm ứng viên
-                  </button>
-                  <Link
-                    to="/employer/job-postings/new"
-                    className="inline-flex h-10 items-center gap-2 rounded-md bg-[#00B14F] px-3 text-sm font-bold text-white shadow-sm hover:bg-[#009643]"
-                  >
-                    <Plus size={16} />
-                    Tạo tin
-                  </Link>
                 </div>
               </section>
 
-              <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {/* Metrics cards */}
+              <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 {metrics.map((metric) => (
-                  <StatCard key={metric.label} {...metric} />
+                  <div key={metric.label} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                    <p className="text-xs font-bold text-slate-500">{metric.label}</p>
+                    <div className="mt-2 flex items-baseline gap-2">
+                      <span className="text-2xl font-bold text-slate-950">{metric.value}</span>
+                      <span className="text-[10px] font-bold text-[#009643]">{metric.change}</span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-slate-500">{metric.note}</p>
+                  </div>
                 ))}
               </section>
 
-              <div className="grid gap-6 xl:grid-cols-[1.05fr_0.95fr]">
-                <Panel title="Ca linh hoạt đang hoạt động" action="Xem lịch">
-                  <div className="space-y-3">
-                    {casualShifts.map((shift) => (
-                      <div
-                        key={shift.title}
-                        className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-3"
-                      >
-                        <div className="flex h-10 w-10 items-center justify-center rounded-md bg-slate-100 text-[#0A4B3E]">
-                          <CalendarClock size={18} />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="font-bold text-slate-950">{shift.title}</p>
-                            <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600">
-                              Linh hoạt
-                            </span>
-                          </div>
-                          <p className="text-xs text-slate-500">
-                            {shift.location} · {shift.time}
-                          </p>
-                        </div>
-                        <div className="text-right text-xs">
-                          <p className="font-bold text-slate-950">{shift.filled} đã chốt</p>
-                          <p
-                            className={
-                              shift.status === "Cần gấp"
-                                ? "font-semibold text-red-600"
-                                : "font-semibold text-[#009643]"
-                            }
+              {/* Active Casual Shits and Plans */}
+              <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
+                
+                {/* Active shifts from real job postings */}
+                <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                  <div className="mb-4 flex items-center justify-between gap-3">
+                    <h2 className="text-base font-bold text-slate-950">Tin tuyển dụng casual đang hoạt động</h2>
+                    <Link to="/employer/job-postings" className="text-xs font-bold text-[#00B14F] hover:underline">
+                      Xem tất cả
+                    </Link>
+                  </div>
+
+                  {loading ? (
+                    <div className="flex h-36 items-center justify-center">
+                      <Loader2 className="h-6 w-6 animate-spin text-[#00B14F]" />
+                    </div>
+                  ) : postings.length === 0 ? (
+                    <div className="flex h-36 flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 p-4 text-center">
+                      <p className="text-xs font-semibold text-slate-500">Chưa có bài đăng tuyển dụng nào.</p>
+                      <Link to="/employer/job-postings/new" className="mt-2 text-xs font-bold text-[#00B14F] hover:underline">
+                        Đăng tuyển ngay
+                      </Link>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {postings.slice(0, 5).map((posting) => {
+                        let statusText = "Nháp";
+                        let statusColor = "text-slate-500";
+
+                        if (posting.status === "PUBLISHED") {
+                          statusText = "Đang tuyển";
+                          statusColor = "text-[#009643]";
+                        } else if (posting.status === "CLOSED") {
+                          statusText = "Đóng tuyển";
+                          statusColor = "text-rose-600";
+                        }
+
+                        return (
+                          <Link
+                            key={posting.id}
+                            to={`/employer/job-postings/${posting.id}`}
+                            className="flex items-center gap-3 rounded-lg border border-slate-100 bg-white p-3 hover:border-slate-300 hover:shadow-sm transition-all"
                           >
-                            {shift.status}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </Panel>
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-slate-50 text-[#0A4B3E] border border-slate-100">
+                              <CalendarClock size={18} />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="font-bold text-slate-900 truncate text-sm">{posting.title}</p>
+                              </div>
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                Lượt xem: {posting.viewCount.toLocaleString()} · Ứng tuyển: {posting.applicationCount}
+                              </p>
+                            </div>
+                            <div className="text-right text-xs shrink-0">
+                              <p className={`font-bold ${statusColor}`}>{statusText}</p>
+                              <p className="text-slate-400 mt-0.5">Chi tiết & sửa</p>
+                            </div>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
 
-                <Panel title="Kế hoạch tuyển dụng" action="Xem kế hoạch">
-                  <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-1">
-                    <div className="rounded-lg border border-slate-200 bg-white p-4 text-slate-950">
-                      <Sparkles size={20} />
-                      <p className="mt-3 text-sm font-bold">Nhịp tuyển dụng</p>
-                      <p className="mt-1 text-xs leading-5 text-slate-600">
-                        Chất lượng ứng viên tăng 12% tuần này. Tập trung xử lý 4 đề nghị
-                        đang chờ phản hồi.
+                <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                  <div className="mb-4">
+                    <h2 className="text-base font-bold text-slate-950 font-sans">Kế hoạch tuyển dụng</h2>
+                  </div>
+                  <div className="space-y-3">
+                    <div className="rounded-lg border border-slate-100 bg-white p-4">
+                      <div className="flex items-center gap-2">
+                        <Sparkles size={16} className="text-[#00B14F]" />
+                        <p className="text-xs font-bold text-slate-800">Nhịp tuyển dụng AI</p>
+                      </div>
+                      <p className="mt-1.5 text-xs leading-5 text-slate-600">
+                        Chất lượng ứng viên tăng 12% tuần này. Hãy sử dụng tính năng import lịch biểu bằng AI để tự động tạo khung giờ ca làm việc cực kỳ tiện lợi.
                       </p>
                     </div>
-                    <div className="rounded-lg border border-slate-200 bg-white p-4">
+                    <div className="rounded-lg border border-slate-100 bg-white p-4">
                       <div className="flex items-center gap-2">
-                        <BriefcaseBusiness size={18} className="text-[#0A4B3E]" />
-                        <p className="text-sm font-bold">Mở rộng dài hạn</p>
+                        <BriefcaseBusiness size={16} className="text-[#0A4B3E]" />
+                        <p className="text-xs font-bold text-slate-800">Tối ưu ca trống</p>
                       </div>
-                      <p className="mt-2 text-xs leading-5 text-slate-600">
-                        Chuẩn bị danh sách ứng viên cho vị trí toàn thời gian, hợp đồng và thực tập.
-                      </p>
-                    </div>
-                    <div className="rounded-lg border border-slate-200 bg-white p-4">
-                      <div className="flex items-center gap-2">
-                        <Users size={18} className="text-[#0A4B3E]" />
-                        <p className="text-sm font-bold">Nguồn ứng viên</p>
-                      </div>
-                      <p className="mt-2 text-xs leading-5 text-slate-600">
-                        Lưu ứng viên tốt từ ca linh hoạt để mời vào vị trí lâu dài.
+                      <p className="mt-1.5 text-xs leading-5 text-slate-600">
+                        Trang chi tiết tuyển dụng đã được cập nhật thống kê, giúp bạn theo dõi tỷ lệ lấp đầy ca làm việc của doanh nghiệp chính xác nhất.
                       </p>
                     </div>
                   </div>
-                </Panel>
+                </section>
               </div>
-
-              <Panel title="Tuyển dụng dài hạn" action="Báo cáo đầy đủ">
-                <div className="grid gap-4 md:grid-cols-2">
-                  {careerRoles.map((role) => (
-                    <article
-                      key={role.title}
-                      className="rounded-lg border border-slate-200 border-l-4 border-l-[#0A4B3E] bg-white p-4"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <h3 className="font-bold text-slate-950">{role.title}</h3>
-                          <span className="mt-2 inline-flex rounded bg-[#EAF8F0] px-2 py-1 text-[10px] font-bold uppercase text-[#0A4B3E] ring-1 ring-[#BDEBD0]">
-                            {role.type}
-                          </span>
-                        </div>
-                        <span className="rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold uppercase text-slate-600">
-                          {role.stage}
-                        </span>
-                      </div>
-
-                      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-200 pt-3 text-xs">
-                        <div>
-                          <p className="text-slate-500">Lương</p>
-                          <p className="mt-1 font-bold">{role.salary}</p>
-                        </div>
-                        <div>
-                          <p className="text-slate-500">Ứng viên</p>
-                          <p className="mt-1 font-bold">{role.candidates} người</p>
-                        </div>
-                      </div>
-
-                      <div className="mt-4 flex gap-2">
-                        <button className="flex-1 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-[#0A4B3E] hover:bg-slate-100">
-                          Lọc hồ sơ
-                        </button>
-                        <button className="rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100">
-                          Xem
-                        </button>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              </Panel>
             </div>
 
             <aside className="space-y-6 lg:sticky lg:top-20 lg:self-start">
-              <Panel title="Lịch phỏng vấn">
-                <div className="space-y-3">
-                  {interviews.map((interview) => (
-                    <div key={interview.name} className="flex gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-[#0A4B3E]">
-                        {interview.name
-                          .split(" ")
-                          .map((part) => part[0])
-                          .join("")}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="font-bold text-slate-950">{interview.name}</p>
-                        <p className="text-xs text-slate-500">
-                          {interview.role} · {interview.time}
-                        </p>
-                        <p className="mt-1 text-[11px] font-semibold text-slate-600">
-                          {interview.round}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
+              {/* Things to do */}
+              <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="mb-3 flex items-center justify-between">
+                  <h2 className="text-sm font-bold text-slate-950">Việc cần xử lý</h2>
                 </div>
-              </Panel>
-
-              <Panel title="Việc cần xử lý">
-                <div className="space-y-3">
-                  <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 text-slate-900">
-                    <CheckCircle2 size={18} />
-                    <p className="text-sm font-bold">Duyệt 8 hồ sơ phù hợp</p>
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-2.5 rounded-lg border border-slate-100 bg-white p-2.5 text-slate-900 text-xs">
+                    <CheckCircle2 size={16} className="text-[#009643]" />
+                    <p className="font-bold">Duyệt hồ sơ casual mới đăng ký</p>
                   </div>
-                  <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 text-slate-900">
-                    <Clock3 size={18} />
-                    <p className="text-sm font-bold">Xác nhận 2 đề nghị trước 17:00</p>
-                  </div>
-                  <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 text-slate-900">
-                    <MessageSquare size={18} />
-                    <p className="text-sm font-bold">Trả lời 5 tin nhắn ứng viên</p>
+                  <div className="flex items-center gap-2.5 rounded-lg border border-slate-100 bg-white p-2.5 text-slate-900 text-xs">
+                    <Clock3 size={16} className="text-amber-500" />
+                    <p className="font-bold">Xác nhận ca làm sắp diễn ra</p>
                   </div>
                 </div>
-              </Panel>
+              </div>
 
-              <Panel title="Hoạt động gần đây">
-                <ul className="space-y-3">
+              {/* Recent activities */}
+              <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="mb-3">
+                  <h2 className="text-sm font-bold text-slate-950">Hoạt động gần đây</h2>
+                </div>
+                <ul className="space-y-2.5 text-xs">
                   {activities.map((activity) => (
-                    <li key={activity} className="flex gap-2 text-sm text-slate-600">
-                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0A4B3E]" />
+                    <li key={activity} className="flex gap-2 text-slate-600">
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0A4B3E]" />
                       <span>{activity}</span>
                     </li>
                   ))}
                 </ul>
-              </Panel>
-
-              <button className="flex w-full items-center justify-between rounded-lg bg-[#00B14F] p-4 text-left text-white shadow-sm hover:bg-[#009643]">
-                <span>
-                  <span className="block text-sm font-bold">Xem phân tích</span>
-                  <span className="mt-1 block text-xs text-white/80">
-                    Phễu tuyển dụng, nguồn ứng viên, hiệu quả từng vị trí
-                  </span>
-                </span>
-                <ChevronRight size={18} />
-              </button>
+              </div>
             </aside>
           </div>
-
-          <Link
-            to="/employer/job-postings/new"
-            className="fixed bottom-5 right-5 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[#00B14F] text-white shadow-lg hover:bg-[#009643]"
-            aria-label="Tạo tin tuyển dụng"
-          >
-            <Plus size={22} />
-          </Link>
         </main>
       </div>
     </div>

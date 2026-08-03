@@ -141,6 +141,68 @@ export const jobPostingApi = {
     );
   },
 
+  close(organizationId: string, postingId: string) {
+    return apiClient<JobPosting>(
+      `/organizations/${organizationId}/job-postings/${postingId}/close`,
+      { method: "POST" },
+    );
+  },
+
+  delete(organizationId: string, postingId: string) {
+    return apiClient<{ success: boolean }>(
+      `/organizations/${organizationId}/job-postings/${postingId}`,
+      { method: "DELETE" },
+    );
+  },
+
+  list(organizationId: string, status?: JobPostingStatus) {
+    const url = `/organizations/${organizationId}/job-postings${
+      status ? `?status=${status}` : ""
+    }`;
+    return apiClient<JobPosting[]>(url, {
+      method: "GET",
+    });
+  },
+
+  getDetail(organizationId: string, postingId: string) {
+    return apiClient<
+      JobPosting & {
+        jobs: PostingJob[];
+        shiftTemplates: ShiftTemplate[];
+        shiftDates?: any[];
+      }
+    >(`/organizations/${organizationId}/job-postings/${postingId}`, {
+      method: "GET",
+    });
+  },
+
+  updateShiftDate(
+    organizationId: string,
+    postingId: string,
+    shiftDateId: string,
+    payload: {
+      totalSlots?: number;
+      assignedCount?: number;
+      salary?: number;
+      genderRequirement?: string;
+    }
+  ) {
+    return apiClient<any>(
+      `/organizations/${organizationId}/job-postings/${postingId}/shift-dates/${shiftDateId}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  listSlots(organizationId: string, postingId: string, shiftDateId: string) {
+    return apiClient<any[]>(
+      `/organizations/${organizationId}/job-postings/${postingId}/shift-dates/${shiftDateId}/slots`,
+      { method: "GET" }
+    );
+  },
+
   getFeed() {
     return apiClient<HomeJob[]>("/job-postings/feed", {
       method: "GET",

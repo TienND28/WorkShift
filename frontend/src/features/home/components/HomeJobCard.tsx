@@ -102,6 +102,14 @@ const getThemeForIndex = (index: number) => {
     { bg: "bg-[#E0F2F1]/80", text: "text-[#0e6251]", border: "border-[#b2dfdb]" }, // Teal (Buồng phòng)
     { bg: "bg-[#E8F8F5]/80", text: "text-[#117864]", border: "border-[#a3e4d7]" }, // Light teal (Houseman)
     { bg: "bg-[#Ebf5fb]/80", text: "text-[#2e4053]", border: "border-[#aed6f1]" }, // Sky blue (Vệ sinh hồ bơi)
+    { bg: "bg-[#F5EEF8]/80", text: "text-[#5b2c6f]", border: "border-[#d7bde2]" }, // Lavender
+    { bg: "bg-[#FCF3CF]/80", text: "text-[#7d6608]", border: "border-[#f9e79f]" }, // Yellow
+    { bg: "bg-[#EAFAF1]/80", text: "text-[#196f3d]", border: "border-[#abebc6]" }, // Green
+    { bg: "bg-[#F4F6F7]/80", text: "text-[#5d6d7e]", border: "border-[#d5dbdb]" }, // Gray
+    { bg: "bg-[#FDEBE6]/80", text: "text-[#78281f]", border: "border-[#f5c6cb]" }, // Rose Peach
+    { bg: "bg-[#E8F0FE]/80", text: "text-[#1a73e8]", border: "border-[#c2d7fa]" }, // Indigo
+    { bg: "bg-[#FEF1E6]/80", text: "text-[#a04000]", border: "border-[#fadbd8]" }, // Light Amber
+    { bg: "bg-[#E5E7EB]/80", text: "text-[#374151]", border: "border-[#d1d5db]" }, // Cool Gray
   ];
   return themes[index % themes.length];
 };
@@ -128,6 +136,12 @@ export function HomeJobCard({ job }: HomeJobCardProps) {
     return `${day}-${months[date.getMonth()]}`;
   };
 
+  const dayName = (dateStr: string) => {
+    const datePart = dateStr.slice(0, 10);
+    const names = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+    return names[new Date(`${datePart}T00:00:00`).getDay()];
+  };
+
   // Group shifts by job position
   const positionRows = job.jobs.map((j) => {
     const jobShifts = job.shiftDates.filter((d) => d.jobId === j.id);
@@ -145,7 +159,7 @@ export function HomeJobCard({ job }: HomeJobCardProps) {
 
     return {
       jobId: j.id,
-      positionName: j.positionName,
+      positionName: j.title || j.positionName,
       salary: formatTableSalary(salaryVal),
       shifts: Object.entries(shiftGroups).map(([time, datesList]) => ({
         time,
@@ -262,9 +276,10 @@ export function HomeJobCard({ job }: HomeJobCardProps) {
                         {uniqueDates.map((dateStr) => (
                           <th
                             key={dateStr}
-                            className="px-2 py-2.5 text-center text-xs font-bold border-r border-slate-600 whitespace-nowrap min-w-[65px]"
+                            className="px-2 py-2 text-center border-r border-slate-600 whitespace-nowrap min-w-[65px]"
                           >
-                            {formatDateHeader(dateStr)}
+                            <p className="text-[10px] font-bold opacity-60">{dayName(dateStr)}</p>
+                            <p className="text-xs font-bold">{formatDateHeader(dateStr)}</p>
                           </th>
                         ))}
                         <th className="px-4 py-2.5 text-center text-xs font-bold whitespace-nowrap min-w-[100px]">
@@ -333,7 +348,7 @@ export function HomeJobCard({ job }: HomeJobCardProps) {
                   <div>
                     <h3 className="font-bold text-slate-800 text-[15px] inline-flex items-center gap-1.5">
                       <Briefcase className="h-4 w-4 text-[#00B14F]" />
-                      Vị trí tuyển dụng: {job.jobs[0]?.positionName || job.title}
+                      Vị trí tuyển dụng: {job.jobs[0]?.title || job.jobs[0]?.positionName || job.title}
                     </h3>
                     {job.shiftDates.length > 0 && (
                       <p className="mt-1 text-xs font-medium text-slate-600">

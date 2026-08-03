@@ -169,8 +169,8 @@ export function OrganizationPositionsPage() {
           <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
             <div className="mx-auto flex h-16 max-w-[1180px] items-center justify-between gap-4 px-4 sm:px-6">
               <div>
-                <p className="text-xs font-semibold text-[#0A4B3E]">Cơ cấu tổ chức</p>
-                <h1 className="text-base font-bold text-slate-950">Quản lý bộ phận</h1>
+                <p className="text-xs font-semibold text-slate-400">Cơ cấu tổ chức</p>
+                <h1 className="text-lg font-bold text-slate-900 mt-0.5">Quản lý bộ phận</h1>
               </div>
 
               {selectedOrgId && (
@@ -204,6 +204,19 @@ export function OrganizationPositionsPage() {
                     </option>
                   ))}
                 </select>
+              </div>
+            )}
+
+            {/* Cơ sở đang quản lý info card */}
+            {activeOrg && (
+              <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm flex items-center justify-between">
+                <div>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Cơ sở đang quản lý</p>
+                  <h2 className="text-lg font-black text-slate-900 mt-1">{activeOrg.name.toUpperCase()}</h2>
+                </div>
+                <div className="rounded-full bg-emerald-50 border border-emerald-100 px-3.5 py-1 text-xs font-bold text-[#009643]">
+                  {Object.keys(groupedPositions).length} Nhóm chính
+                </div>
               </div>
             )}
 
@@ -253,63 +266,53 @@ export function OrganizationPositionsPage() {
                 </button>
               </div>
             ) : (
-              <div className="space-y-6">
-                <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
-                  <div className="px-4 py-3 bg-slate-50 border-b border-slate-200">
-                    <p className="text-xs font-bold text-slate-500 uppercase">
-                      Danh sách bộ phận của: <span className="text-[#0A4B3E]">{activeOrg?.name}</span>
-                    </p>
-                  </div>
+              <div className="space-y-8">
+                {Object.entries(groupedPositions).map(([category, posList]) => (
+                  <div key={category} className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-bold text-[#00B14F]">
+                        {category}
+                      </span>
+                      <span className="text-xs text-slate-400 font-medium">
+                        ({posList.length} bộ phận tùy chỉnh)
+                      </span>
+                    </div>
 
-                  <div className="divide-y divide-slate-100">
-                    {Object.entries(groupedPositions).map(([category, posList]) => (
-                      <div key={category} className="p-4 sm:p-5">
-                        <div className="flex items-center gap-2 mb-3">
-                          <span className="inline-flex items-center justify-center rounded bg-[#EAF8F0] px-2 py-0.5 text-xs font-extrabold text-[#0A4B3E]">
-                            {category}
-                          </span>
-                          <span className="text-xs text-slate-400 font-medium">
-                            ({posList.length} bộ phận tùy chỉnh)
-                          </span>
-                        </div>
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {posList.map((pos) => (
+                        <div
+                          key={pos.id}
+                          className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 hover:border-[#00B14F]/40 hover:shadow-sm transition-all"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-slate-700">
+                              {pos.name}
+                            </p>
+                          </div>
 
-                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                          {posList.map((pos) => (
-                            <div
-                              key={pos.id}
-                              className="group flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3 hover:border-slate-300 hover:shadow-sm transition-all"
+                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(pos)}
+                              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                              title="Chỉnh sửa"
                             >
-                              <div className="min-w-0">
-                                <p className="truncate text-sm font-bold text-slate-800">
-                                  {pos.name}
-                                </p>
-                              </div>
-
-                              <div className="flex items-center gap-1 opacity-60 group-hover:opacity-100 transition-opacity">
-                                <button
-                                  type="button"
-                                  onClick={() => openEditModal(pos)}
-                                  className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-                                  title="Chỉnh sửa"
-                                >
-                                  <Edit2 size={14} />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDelete(pos)}
-                                  className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600 transition-colors"
-                                  title="Xóa"
-                                >
-                                  <Trash2 size={14} />
-                                </button>
-                              </div>
-                            </div>
-                          ))}
+                              <Edit2 size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(pos)}
+                              className="rounded-lg p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600 transition-colors"
+                              title="Xóa"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
-                </div>
+                ))}
               </div>
             )}
           </div>

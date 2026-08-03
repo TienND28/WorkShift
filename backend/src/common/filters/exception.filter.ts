@@ -19,6 +19,7 @@ export const exceptionFilter = (
     method: req.method,
     path: req.originalUrl,
     message: err.message,
+    ...(err instanceof ValidationError && { errors: err.errors }),
     ...(isDevelopment() && { stack: err.stack }),
   };
 

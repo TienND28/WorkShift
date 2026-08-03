@@ -5,7 +5,7 @@ import { JobPostingStatus } from "../../../common/enums/jobPostingStatus.enum.js
 
 const timeSchema = z
   .string()
-  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Time must be HH:mm");
+  .regex(/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/, "Time must be HH:mm");
 
 const locationSchema = z.object({
   provinceId: objectIdSchema.optional(),
@@ -143,12 +143,28 @@ export const createShiftTemplateSchema = z.object({
       effectiveFrom: z.coerce.date(),
       effectiveTo: z.coerce.date(),
     })
-    .refine((d) => d.startTime < d.endTime, {
-      message: "startTime must be before endTime",
+    .refine((d) => d.startTime !== d.endTime, {
+      message: "Giờ bắt đầu và kết thúc không được trùng nhau",
       path: ["endTime"],
     })
+    .refine((d) => {
+      const today = new Date();
+      today.setUTCHours(0, 0, 0, 0);
+      return d.effectiveFrom >= today;
+    }, {
+      message: "Ngày bắt đầu không được trong quá khứ",
+      path: ["effectiveFrom"],
+    })
+    .refine((d) => {
+      const today = new Date();
+      today.setUTCHours(0, 0, 0, 0);
+      return d.effectiveTo >= today;
+    }, {
+      message: "Ngày kết thúc không được trong quá khứ",
+      path: ["effectiveTo"],
+    })
     .refine((d) => d.effectiveFrom <= d.effectiveTo, {
-      message: "effectiveFrom must be before effectiveTo",
+      message: "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc",
       path: ["effectiveTo"],
     }),
 });
@@ -175,6 +191,7 @@ export const updateShiftDateSchema = z.object({
   body: z
     .object({
       totalSlots: z.number().int().min(1).max(500).optional(),
+      assignedCount: z.number().int().min(0).max(500).optional(),
       salary: z.number().min(0).optional(),
       genderRequirement: z.nativeEnum(Gender).optional(),
     })

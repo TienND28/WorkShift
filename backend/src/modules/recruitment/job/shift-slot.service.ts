@@ -282,3 +282,146 @@ export async function reserveSlotForWorker(params: {
     session.endSession();
   }
 }
+
+/**
+ * Điều chỉnh số lượng slots (totalSlots) và số lượng đã tuyển (assignedCount) thủ công.
+ */
+export async function adjustShiftDateSlots(params: {
+  shiftDateId: string;
+  newTotalSlots: number;
+  newAssignedCount: number;
+  session?: ClientSession;
+}) {
+  const { shiftDateId, newTotalSlots, newAssignedCount, session } = params;
+
+  // 1. Lấy danh sách slot hiện có
+  const slots = await JobShiftSlot.find({ shiftDateId }).session(session || null);
+
+  const availableSlots = slots.filter((s) => s.status === ShiftSlotStatus.AVAILABLE);
+  const assignedSlots = slots.filter((s) => s.status === ShiftSlotStatus.ASSIGNED);
+  const reservedSlots = slots.filter((s) => s.status === ShiftSlotStatus.RESERVED);
+
+  const currentAssigned = assignedSlots.length;
+  const currentTotal = slots.filter((s) =>
+    s.status === ShiftSlotStatus.AVAILABLE ||
+    s.status === ShiftSlotStatus.ASSIGNED ||
+    s.status === ShiftSlotStatus.RESERVED
+  ).length;
+
+  // A. Điều chỉnh tổng số lượng slot (totalSlots)
+  if (newTotalSlots > currentTotal) {
+    // Cần tạo thêm slot AVAILABLE
+    const toCreate = newTotalSlots - currentTotal;
+    const lastSlot = slots.reduce((max, s) => s.slotNumber > max ? s.slotNumber : max, 0);
+    let nextNumber = lastSlot;
+    const docs = [];
+
+    const sampleSlot = slots[0];
+    let jobId = sampleSlot?.jobId;
+    let jobPostingId = sampleSlot?.jobPostingId;
+
+    if (!jobId || !jobPostingId) {
+      const dateDoc = await JobShiftDate.findById(shiftDateId).session(session || null);
+      if (dateDoc) {
+        jobId = dateDoc.jobId;
+        jobPostingId = dateDoc.jobPostingId;
+      }
+    }
+
+    for (let i = 0; i < toCreate; i++) {
+      nextNumber += 1;
+      docs.push({
+        shiftDateId,
+        jobId,
+        jobPostingId,
+        slotNumber: nextNumber,
+        status: ShiftSlotStatus.AVAILABLE,
+        version: 0,
+      });
+    }
+    if (docs.length > 0) {
+      await JobShiftSlot.insertMany(docs, session ? { session } : {});
+    }
+  } else if (newTotalSlots < currentTotal) {
+    // Cần xóa bớt các slot thừa, ưu tiên xóa AVAILABLE, sau đó xóa ASSIGNED (không có workerId)
+    let toDeleteCount = currentTotal - newTotalSlots;
+    let deletedCount = 0;
+
+    const sortedAvailable = [...availableSlots].sort((a, b) => b.slotNumber - a.slotNumber);
+    const availableToDelete: any[] = [];
+
+    for (const s of sortedAvailable) {
+      if (deletedCount < toDeleteCount) {
+        availableToDelete.push(s._id);
+        deletedCount++;
+      }
+    }
+
+    if (availableToDelete.length > 0) {
+      await JobShiftSlot.deleteMany({ _id: { $in: availableToDelete } }).session(session || null);
+    }
+
+    if (deletedCount < toDeleteCount) {
+      const anonymousAssigned = assignedSlots.filter((s) => !s.workerId);
+      const sortedAnonymous = [...anonymousAssigned].sort((a, b) => b.slotNumber - a.slotNumber);
+      const assignedToDelete: any[] = [];
+
+      for (const s of sortedAnonymous) {
+        if (deletedCount < toDeleteCount) {
+          assignedToDelete.push(s._id);
+          deletedCount++;
+        }
+      }
+
+      if (assignedToDelete.length > 0) {
+        await JobShiftSlot.deleteMany({ _id: { $in: assignedToDelete } }).session(session || null);
+      }
+    }
+  }
+
+  // B. Điều chỉnh số lượng đã tuyển (assignedCount)
+  const updatedSlots = await JobShiftSlot.find({ shiftDateId }).session(session || null);
+  const updatedAvailable = updatedSlots.filter((s) => s.status === ShiftSlotStatus.AVAILABLE);
+  const updatedAssigned = updatedSlots.filter((s) => s.status === ShiftSlotStatus.ASSIGNED);
+
+  const currentAssignedCount = updatedAssigned.length;
+
+  if (newAssignedCount !== currentAssignedCount) {
+    if (newAssignedCount > currentAssignedCount) {
+      // Cần gán thêm ca
+      const toAssignCount = newAssignedCount - currentAssignedCount;
+      const sortedAvailable = [...updatedAvailable].sort((a, b) => a.slotNumber - b.slotNumber);
+      const toAssignIds: any[] = [];
+
+      for (let i = 0; i < Math.min(toAssignCount, sortedAvailable.length); i++) {
+        const slot = sortedAvailable[i];
+        if (slot) toAssignIds.push(slot._id);
+      }
+
+      if (toAssignIds.length > 0) {
+        await JobShiftSlot.updateMany(
+          { _id: { $in: toAssignIds } },
+          { $set: { status: ShiftSlotStatus.ASSIGNED, workerId: null, assignedAt: new Date() } }
+        ).session(session || null);
+      }
+    } else {
+      // Cần hủy bớt ca đã gán (ưu tiên các ca offline - không có workerId)
+      const toUnassignCount = currentAssignedCount - newAssignedCount;
+      const anonymousAssigned = updatedAssigned.filter((s) => !s.workerId);
+      const sortedAnonymous = [...anonymousAssigned].sort((a, b) => b.slotNumber - a.slotNumber);
+      const toUnassignIds: any[] = [];
+
+      for (let i = 0; i < Math.min(toUnassignCount, sortedAnonymous.length); i++) {
+        const slot = sortedAnonymous[i];
+        if (slot) toUnassignIds.push(slot._id);
+      }
+
+      if (toUnassignIds.length > 0) {
+        await JobShiftSlot.updateMany(
+          { _id: { $in: toUnassignIds } },
+          { $set: { status: ShiftSlotStatus.AVAILABLE, workerId: null, assignedAt: null } }
+        ).session(session || null);
+      }
+    }
+  }
+}

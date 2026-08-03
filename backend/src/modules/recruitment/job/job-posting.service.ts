@@ -32,6 +32,8 @@ import type {
 import {
   assignWorkerToSlot,
   generateSlotsForShiftDate,
+  adjustShiftDateSlots,
+  syncShiftDateCapacity,
 } from "./shift-slot.service.js";
 import { eachUtcDayInRange, startOfUtcDay } from "./utils/shift-dates.util.js";
 import { seedFeedData } from "../../../seeds/feed.seeder.js";
@@ -193,10 +195,15 @@ export class JobPostingService {
       isActive: true,
     });
 
+    const shiftDates = await JobShiftDate.find({
+      jobPostingId: posting._id,
+    }).sort({ date: 1, startTime: 1 });
+
     return {
       ...this.formatPosting(posting),
       jobs: jobs.map((j) => this.formatJob(j)),
       shiftTemplates: templates.map((t) => this.formatTemplate(t)),
+      shiftDates: shiftDates.map((d) => this.formatShiftDate(d)),
     };
   }
 
@@ -540,7 +547,12 @@ export class JobPostingService {
     data: UpdateShiftDateInput,
   ) {
     const posting = await getPostingForOrg(organizationId, postingId);
-    assertDraft(posting);
+    if (
+      posting.status !== JobPostingStatus.DRAFT &&
+      posting.status !== JobPostingStatus.PUBLISHED
+    ) {
+      throw new BadRequestError("Chỉ có thể cập nhật ca làm việc của bài đăng nháp hoặc đang đăng tuyển.");
+    }
 
     const date = await JobShiftDate.findOne({
       _id: shiftDateId,
@@ -550,25 +562,49 @@ export class JobPostingService {
       throw new NotFoundError("Shift date not found");
     }
 
-    if (data.totalSlots !== undefined) {
-      const activeSlots = await JobShiftSlot.countDocuments({
-        shiftDateId: date._id,
-        status: { $in: ["AVAILABLE", "RESERVED", "ASSIGNED"] },
-      });
-      if (data.totalSlots < activeSlots) {
-        throw new ConflictError(
-          `Cannot set totalSlots below existing active slots (${activeSlots})`,
-        );
-      }
-      date.totalSlots = data.totalSlots;
-    }
-    if (data.salary !== undefined) date.salary = data.salary;
-    if (data.genderRequirement !== undefined) {
-      date.genderRequirement = data.genderRequirement;
-    }
+    const session = await mongoose.startSession();
+    session.startTransaction();
 
-    await date.save();
-    return this.formatShiftDate(date);
+    try {
+      const totalSlots = data.totalSlots !== undefined ? data.totalSlots : date.totalSlots;
+      const assignedCount = data.assignedCount !== undefined ? data.assignedCount : date.assignedCount;
+
+      if (assignedCount > totalSlots) {
+        throw new BadRequestError("Số lượng đã tuyển không được vượt quá số lượng cần tuyển.");
+      }
+
+      if (data.totalSlots !== undefined || data.assignedCount !== undefined) {
+        await adjustShiftDateSlots({
+          shiftDateId: date._id.toString(),
+          newTotalSlots: totalSlots,
+          newAssignedCount: assignedCount,
+          session,
+        });
+
+        date.totalSlots = totalSlots;
+      }
+
+      if (data.salary !== undefined) date.salary = data.salary;
+      if (data.genderRequirement !== undefined) {
+        date.genderRequirement = data.genderRequirement;
+      }
+
+      await date.save({ session });
+      await syncShiftDateCapacity(date._id, session);
+
+      await session.commitTransaction();
+
+      const updatedDate = await JobShiftDate.findById(date._id);
+      if (!updatedDate) {
+        throw new NotFoundError("Shift date not found after update");
+      }
+      return this.formatShiftDate(updatedDate);
+    } catch (err) {
+      await session.abortTransaction();
+      throw err;
+    } finally {
+      session.endSession();
+    }
   }
 
   async generateSlots(
@@ -651,6 +687,9 @@ export class JobPostingService {
       title: posting.title,
       status: posting.status,
       publishedAt: posting.publishedAt ?? null,
+      viewCount: posting.viewCount || 0,
+      applicationCount: posting.applicationCount || 0,
+      createdAt: posting.createdAt,
       updatedAt: posting.updatedAt,
     };
   }
