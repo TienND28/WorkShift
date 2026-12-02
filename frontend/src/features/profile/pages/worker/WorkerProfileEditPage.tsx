@@ -7,8 +7,8 @@ import {
   OnboardingFormField,
   OnboardingSelectField,
 } from "@/features/onboarding/components/OnboardingFormField";
-import { useAuth } from "@/hooks/useAuth";
-import { useWorkerProfileLimits } from "@/hooks/useWorkerProfileLimits";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { useWorkerProfileLimits } from "@/features/profile/hooks/useWorkerProfileLimits";
 import {
   catalogApi,
   type CatalogItem,

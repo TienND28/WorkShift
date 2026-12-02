@@ -1,4 +1,7 @@
-import type { HomeJob } from "@/features/home/components/HomeJobCard";
+import type {
+  HomeJob,
+  ShiftDetail,
+} from "@/features/home/components/HomeJobCard";
 import { apiClient, apiUpload } from "@/lib/api/client";
 
 export type GenderRequirement = "MALE" | "FEMALE" | "OTHER" | "ANY";
@@ -75,6 +78,40 @@ export type ShiftTemplate = CreateShiftTemplatePayload & {
   id: string;
   jobId: string;
   isActive: boolean;
+};
+
+export interface ShiftSlot {
+  id: string;
+  shiftDateId: string;
+  slotNumber: number;
+  status: "AVAILABLE" | "RESERVED" | "ASSIGNED" | "COMPLETED" | "CANCELLED";
+  workerId: string | null;
+  applicationId: string | null;
+  assignedBy: string | null;
+  assignedAt: string | null;
+  agreedSalary: string | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type PublicJobSearchParams = {
+  search?: string;
+  position?: string;
+  province?: string;
+  urgent?: boolean;
+  page?: number;
+  limit?: number;
+};
+
+export type PublicJobSearchResult = {
+  items: HomeJob[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 };
 
 export const jobPostingApi = {
@@ -169,7 +206,7 @@ export const jobPostingApi = {
       JobPosting & {
         jobs: PostingJob[];
         shiftTemplates: ShiftTemplate[];
-        shiftDates?: any[];
+        shiftDates: ShiftDetail[];
       }
     >(`/organizations/${organizationId}/job-postings/${postingId}`, {
       method: "GET",
@@ -185,21 +222,21 @@ export const jobPostingApi = {
       assignedCount?: number;
       salary?: number;
       genderRequirement?: string;
-    }
+    },
   ) {
-    return apiClient<any>(
+    return apiClient<ShiftDetail>(
       `/organizations/${organizationId}/job-postings/${postingId}/shift-dates/${shiftDateId}`,
       {
         method: "PATCH",
         body: JSON.stringify(payload),
-      }
+      },
     );
   },
 
   listSlots(organizationId: string, postingId: string, shiftDateId: string) {
-    return apiClient<any[]>(
+    return apiClient<ShiftSlot[]>(
       `/organizations/${organizationId}/job-postings/${postingId}/shift-dates/${shiftDateId}/slots`,
-      { method: "GET" }
+      { method: "GET" },
     );
   },
 
@@ -207,6 +244,30 @@ export const jobPostingApi = {
     return apiClient<HomeJob[]>("/job-postings/feed", {
       method: "GET",
     });
+  },
+
+  searchPublic(params: PublicJobSearchParams, signal?: AbortSignal) {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== "") query.set(key, String(value));
+    });
+    return apiClient<PublicJobSearchResult>(
+      `/job-postings/search?${query.toString()}`,
+      {
+        method: "GET",
+        skipAuth: true,
+        ...(signal ? { signal } : {}),
+      },
+    );
+  },
+
+  getPublicDetail(postingId: string) {
+    return apiClient<HomeJob & { viewCount: number }>(
+      `/job-postings/${postingId}`,
+      {
+        method: "GET",
+      },
+    );
   },
 
   importSchedule(organizationId: string, file: File) {
@@ -222,6 +283,9 @@ export const jobPostingApi = {
         salary: number;
         cells: Record<string, { any: number; male: number; female: number }>;
       }>;
-    }>(`/organizations/${organizationId}/job-postings/import-schedule`, formData);
+    }>(
+      `/organizations/${organizationId}/job-postings/import-schedule`,
+      formData,
+    );
   },
 };

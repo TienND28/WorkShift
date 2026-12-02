@@ -1,0 +1,6 @@
+[
+  { "code": "hotel_resort", "name": "Khách sạn & khu nghỉ dưỡng" },
+  { "code": "restaurant", "name": "Nhà hàng & dịch vụ ăn uống" },
+  { "code": "cafe_beverage", "name": "Quán cà phê & đồ uống" },
+  { "code": "events_banquet", "name": "Tiệc & tổ chức sự kiện" }
+]

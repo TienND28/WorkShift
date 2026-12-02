@@ -3,8 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { WorkerOnboardingChrome } from "@/features/onboarding/components/WorkerOnboardingChrome";
 import { LucideIcon } from "@/components/icons/LucideIcon";
 import { workerApi, type WorkerAvailability } from "@/lib/api/worker.api";
-import { useAuth } from "@/hooks/useAuth";
-import { useWorkerProfileLimits } from "@/hooks/useWorkerProfileLimits";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { useWorkerProfileLimits } from "@/features/profile/hooks/useWorkerProfileLimits";
 
 const WEEKDAYS = [
   { value: 1, label: "Thứ 2" },

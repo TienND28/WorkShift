@@ -1,10 +1,10 @@
+import { WorkShiftLogo } from "@/components/brand/WorkShiftLogo";
 import { useState } from "react";
 import { NavLink, useNavigate, useLocation } from "react-router-dom";
 import {
   Building2,
   ClipboardList,
   FilePlus2,
-  Home,
   LayoutDashboard,
   LogOut,
   MessageSquare,
@@ -14,7 +14,7 @@ import {
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
-import { useAuth } from "@/hooks/useAuth";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 
 export function EmployerSidebar() {
   const navigate = useNavigate();
@@ -43,7 +43,7 @@ export function EmployerSidebar() {
   ];
 
   return (
-    <aside className="hidden h-dvh w-[260px] shrink-0 bg-[#0F172A] border-r border-slate-800 lg:sticky lg:top-0 lg:block text-slate-300">
+    <aside className="hidden h-dvh w-[260px] shrink-0 ws-sidebar border-r border-slate-800 lg:sticky lg:top-0 lg:block text-slate-300">
       <div className="flex h-full flex-col">
         {/* Header */}
         <button
@@ -51,11 +51,9 @@ export function EmployerSidebar() {
           onClick={() => navigate("/employer/dashboard")}
           className="flex h-16 items-center gap-3 border-b border-slate-800 px-5 text-left hover:bg-slate-800/30 transition-colors"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#00B14F] text-white font-black text-xl">
-            W
-          </div>
+          <WorkShiftLogo size="sm" showText={false} inverse />
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-white tracking-wide">WorkShift Pro</p>
+            <p className="truncate text-sm font-bold text-white tracking-wide">WorkShift</p>
             <p className="truncate text-xs font-semibold text-slate-400">
               Nhà tuyển dụng
             </p>
@@ -75,7 +73,7 @@ export function EmployerSidebar() {
                 end={item.path === "/employer/job-postings"}
                 className={`flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition ${
                   isActive
-                    ? "bg-slate-800 text-white border-l-4 border-[#00B14F]"
+                    ? "bg-slate-800 text-white border-l-4 border-[#f3c644]"
                     : "text-slate-400 hover:bg-slate-800/50 hover:text-white"
                 }`}
               >
@@ -102,7 +100,7 @@ export function EmployerSidebar() {
               onClick={() => setIsConfigOpen(!isConfigOpen)}
               className={`flex h-10 w-full items-center justify-between rounded-lg px-3 text-sm font-semibold transition ${
                 isCurrentlyOnConfig
-                  ? "bg-slate-800 text-white border-l-4 border-[#00B14F]"
+                  ? "bg-slate-800 text-white border-l-4 border-[#f3c644]"
                   : "text-slate-400 hover:bg-slate-800/50 hover:text-white"
               }`}
             >
@@ -123,7 +121,7 @@ export function EmployerSidebar() {
                       to={subItem.path}
                       className={`flex h-9 items-center px-3 text-xs font-semibold rounded-md transition ${
                         isActive
-                          ? "text-[#00B14F] bg-slate-800/30"
+                          ? "text-[#f3c644] bg-slate-800/30"
                           : "text-slate-400 hover:text-white hover:bg-slate-800/20"
                       }`}
                     >

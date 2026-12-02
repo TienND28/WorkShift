@@ -1,18 +1,26 @@
+import { existsSync } from "node:fs";
 import dotenv from "dotenv";
-import path from "path";
-import { fileURLToPath } from "url";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { envSchema, type EnvSchema } from "./env.schema.js";
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-dotenv.config({ path: path.resolve(__dirname, "../../.env") });
+let packageRoot = path.dirname(fileURLToPath(import.meta.url));
+while (!existsSync(path.join(packageRoot, "package.json"))) {
+  const parent = path.dirname(packageRoot);
+  if (parent === packageRoot)
+    throw new Error("Backend package root not found.");
+  packageRoot = parent;
+}
+dotenv.config({ path: path.join(packageRoot, ".env"), quiet: true });
+export const BACKEND_ROOT = packageRoot;
 
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  const formatted = parsed.error.issues
-    .map((i) => `  - ${i.path.join(".")}: ${i.message}`)
-    .join("\n");
-  console.error(`❌ Invalid environment variables:\n${formatted}`);
+  const invalid = new Set(
+    parsed.error.issues.map((issue) => issue.path.join(".")),
+  );
+  console.error(`Invalid environment settings: ${[...invalid].join(", ")}.`);
   process.exit(1);
 }
 
@@ -22,8 +30,14 @@ export interface EnvConfig {
   port: number;
   nodeEnv: EnvSchema["NODE_ENV"];
   logLevel: EnvSchema["LOG_LEVEL"];
-  mongoUri: string;
+  databaseUrl: string;
+  databasePoolSize: number;
+  databaseSchema: string;
+  legacyApiEnabled: boolean;
+  databaseCaCert?: string;
+  mongodbUri?: string;
   jwtSecret: string;
+  jwtRefreshSecret: string;
   jwtExpiresIn: string;
   jwtRefreshExpiresIn: string;
   googleClientId?: string;
@@ -46,8 +60,14 @@ export const ENV: EnvConfig = {
   port: env.PORT,
   nodeEnv: env.NODE_ENV,
   logLevel: env.LOG_LEVEL,
-  mongoUri: env.MONGO_URI,
+  databaseUrl: env.DATABASE_URL,
+  databasePoolSize: env.DATABASE_POOL_SIZE,
+  databaseSchema: env.DATABASE_SCHEMA,
+  legacyApiEnabled: env.WORKSHIFT_ENABLE_LEGACY_API,
+  ...(env.DATABASE_CA_CERT ? { databaseCaCert: env.DATABASE_CA_CERT } : {}),
+  ...(env.MONGODB_URI ? { mongodbUri: env.MONGODB_URI } : {}),
   jwtSecret: env.JWT_SECRET,
+  jwtRefreshSecret: env.JWT_REFRESH_SECRET ?? env.JWT_SECRET,
   jwtExpiresIn: env.JWT_EXPIRES_IN,
   jwtRefreshExpiresIn: env.JWT_REFRESH_EXPIRES_IN,
   ...(env.GOOGLE_CLIENT_ID ? { googleClientId: env.GOOGLE_CLIENT_ID } : {}),
@@ -66,15 +86,6 @@ export const ENV: EnvConfig = {
   aiServiceUrl: env.AI_SERVICE_URL,
   defaultPageSize: 10,
   maxPageSize: 100,
-};
-
-export const validateEnv = (): void => {
-  // Logger may not be initialized yet — keep bootstrap log minimal
-  if (ENV.nodeEnv === "development") {
-    console.log(
-      `✅ Env OK — ${ENV.nodeEnv} :${ENV.port} swagger=${ENV.swaggerEnabled}`,
-    );
-  }
 };
 
 export const isProduction = (): boolean => ENV.nodeEnv === "production";

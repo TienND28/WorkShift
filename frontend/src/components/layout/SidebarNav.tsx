@@ -12,8 +12,8 @@ import {
   IconSearch,
   IconUser,
 } from "@/components/icons/FeedIcons";
-import { useAuth } from "@/hooks/useAuth";
-import { useAuthPrompt } from "@/features/auth/context/AuthPromptContext";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { useAuthPrompt } from "@/features/auth/hooks/useAuthPrompt";
 
 interface NavItemConfig {
   icon: ReactNode;

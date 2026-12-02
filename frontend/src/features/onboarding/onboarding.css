@@ -3,8 +3,8 @@
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
 
-  --color-background: #FFFFFF;
-  --color-primary: #000000;
+  --color-background: #faf9f5;
+  --color-primary: #0a4b3e;
   --color-on-primary: #ffffff;
   --color-on-background: #1a1c1c;
   --color-on-surface: #1a1c1c;
@@ -15,13 +15,13 @@
   --color-surface-container-lowest: #ffffff;
   --color-surface-variant: #e3e2e2;
   --color-border-subtle: #e5e5e5;
-  --color-secondary-container: #1f9dff;
+  --color-secondary-container: #eaf3ed;
   --color-outline: #7e7576;
   --color-error: #ba1a1a;
   --color-background-light: #ffffff;
-  --color-accent: #4fd1c5;
-  --color-accent-hover: #3ec4b8;
-  --color-accent-muted: #4fd1c526;
+  --color-accent: #f3c644;
+  --color-accent-hover: #e4b831;
+  --color-accent-muted: #f3c64426;
   --color-accent-foreground: #1a1c1c;
 
   --spacing-gutter: 1rem;

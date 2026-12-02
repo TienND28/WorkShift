@@ -9,7 +9,7 @@ import {
   type PositionItem,
 } from "@/lib/api/catalog.api";
 import { workerApi } from "@/lib/api/worker.api";
-import { useWorkerProfileLimits } from "@/hooks/useWorkerProfileLimits";
+import { useWorkerProfileLimits } from "@/features/profile/hooks/useWorkerProfileLimits";
 
 type SelectedPosition = {
   id: string;

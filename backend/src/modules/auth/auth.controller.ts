@@ -3,12 +3,26 @@ import {
   GoogleAuthInput,
   RefreshTokenInput,
   SelectProfileTypeInput,
+  RegisterInput,
+  PasswordLoginInput,
 } from "./auth.schema.js";
-import { ApiMessages } from "../../constants/index.js";
+import { ApiMessages } from "../../shared/constants/index.js";
 import { authService } from "./auth.service.js";
-import { sendSuccess } from "../../common/response/response.util.js";
+import { sendSuccess } from "../../shared/http/response/response.util.js";
 
 export const AuthController = {
+  async register(req: Request, res: Response) {
+    const result = await authService.register(req.body as RegisterInput, req);
+    return sendSuccess(res, result, "Đã tạo tài khoản.", 201);
+  },
+
+  async passwordLogin(req: Request, res: Response) {
+    const result = await authService.loginWithPassword(
+      req.body as PasswordLoginInput,
+      req,
+    );
+    return sendSuccess(res, result, ApiMessages.LOGIN_SUCCESS);
+  },
 
   async googleLogin(req: Request, res: Response, next: NextFunction) {
     try {

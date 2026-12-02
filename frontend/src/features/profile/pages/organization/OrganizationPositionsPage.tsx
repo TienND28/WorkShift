@@ -161,7 +161,7 @@ export function OrganizationPositionsPage() {
   const activeOrg = organizations.find((o) => o.id === selectedOrgId);
 
   return (
-    <div className="min-h-dvh bg-slate-50 text-slate-900">
+    <div className="min-h-dvh ws-workspace text-slate-900">
       <div className="flex">
         <EmployerSidebar />
 
@@ -177,7 +177,7 @@ export function OrganizationPositionsPage() {
                 <button
                   type="button"
                   onClick={openAddModal}
-                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#00B14F] px-4 text-sm font-bold text-white shadow-sm hover:bg-[#009643] transition-colors"
+                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-action px-4 text-sm font-bold text-white shadow-sm hover:bg-action-hover transition-colors"
                 >
                   <Plus size={16} />
                   Thêm bộ phận
@@ -259,7 +259,7 @@ export function OrganizationPositionsPage() {
                 <button
                   type="button"
                   onClick={openAddModal}
-                  className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#00B14F] px-4 text-xs font-bold text-white shadow-sm hover:bg-[#009643] transition-colors"
+                  className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-action px-4 text-xs font-bold text-white shadow-sm hover:bg-action-hover transition-colors"
                 >
                   <Plus size={14} />
                   Thêm bộ phận đầu tiên
@@ -390,7 +390,7 @@ export function OrganizationPositionsPage() {
                 <button
                   type="submit"
                   disabled={modalSaving}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#00B14F] px-4 text-xs font-bold text-white shadow-sm hover:bg-[#009643] disabled:pointer-events-none disabled:bg-slate-200 disabled:text-slate-500 transition-colors"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-action px-4 text-xs font-bold text-white shadow-sm hover:bg-action-hover disabled:pointer-events-none disabled:bg-slate-200 disabled:text-slate-500 transition-colors"
                 >
                   {modalSaving && <Loader2 className="h-3 w-3 animate-spin" />}
                   {editingPosition ? "Lưu thay đổi" : "Thêm mới"}

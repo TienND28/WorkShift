@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { RoleSelectLayout } from "@/features/onboarding/components/RoleSelectLayout";
 import { LucideIcon } from "@/components/icons/LucideIcon";
-import { useAuth } from "@/hooks/useAuth";
-import type { ProfileType } from "@/types/auth.types";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import type { ProfileType } from "@/features/auth/types/auth.types";
 
 const roles: {
   type: ProfileType;
@@ -39,7 +39,7 @@ export function RoleSelectPage() {
     try {
       const user = await selectProfileType(selected);
       if (selected === "WORKER") {
-        navigate("/onboarding/worker/personal", { replace: true });
+        navigate("/jobs/casual", { replace: true });
       } else {
         navigate("/onboarding/employer/setup", { replace: true });
       }

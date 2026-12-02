@@ -1,9 +1,7 @@
 import path from "path";
-import { fileURLToPath } from "url";
+import { BACKEND_ROOT } from "./env.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-export const UPLOADS_ROOT = path.resolve(__dirname, "../../uploads");
+export const UPLOADS_ROOT = path.join(BACKEND_ROOT, "uploads");
 export const ORGANIZATION_LOGO_DIR = path.join(UPLOADS_ROOT, "organizations");
 export const EMPLOYER_LOGO_DIR = path.join(UPLOADS_ROOT, "employers");
 export const USER_AVATAR_DIR = path.join(UPLOADS_ROOT, "avatars");

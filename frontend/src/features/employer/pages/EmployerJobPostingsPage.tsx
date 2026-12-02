@@ -6,7 +6,7 @@ import { jobPostingApi, type JobPosting } from "@/lib/api/job-posting.api";
 import { organizationApi, type Organization } from "@/lib/api/organization.api";
 import { employerApi } from "@/lib/api/employer.api";
 
-interface MockPermanentPosting {
+interface PermanentPosting {
   id: string;
   title: string;
   department: string;
@@ -16,26 +16,7 @@ interface MockPermanentPosting {
   status: string;
 }
 
-const mockPermanentPostings: MockPermanentPosting[] = [
-  {
-    id: "mock-1",
-    title: "Trưởng phòng Nhân sự",
-    department: "Phòng Hành chính - Nhân sự",
-    createdAt: "2024-05-12T00:00:00.000Z",
-    viewCount: 1240,
-    applicationCount: 48,
-    status: "Full-time",
-  },
-  {
-    id: "mock-2",
-    title: "Kế toán tổng hợp",
-    department: "Phòng Tài chính",
-    createdAt: "2024-05-15T00:00:00.000Z",
-    viewCount: 856,
-    applicationCount: 12,
-    status: "Full-time",
-  }
-];
+const permanentPostings: PermanentPosting[] = [];
 
 export function EmployerJobPostingsPage() {
   const [loading, setLoading] = useState(true);
@@ -143,8 +124,8 @@ export function EmployerJobPostingsPage() {
     return matchesSearch && matchesStatus;
   });
 
-  // Filter mock permanent postings
-  const filteredPermanentPostings = mockPermanentPostings.filter((p) => {
+  // Chưa có dữ liệu tuyển dụng dài hạn.
+  const filteredPermanentPostings = permanentPostings.filter((p) => {
     const matchesSearch = p.title.toLowerCase().includes(searchQuery.toLowerCase());
     // Permanent is always full-time, so we show it if status filter is ALL
     const matchesStatus = statusFilter === "ALL";
@@ -155,12 +136,12 @@ export function EmployerJobPostingsPage() {
   const orgName = currentOrg?.name || "Bộ phận tuyển dụng";
 
   return (
-    <div className="min-h-dvh bg-slate-50/50 text-slate-950">
+    <div className="min-h-dvh ws-workspace text-slate-950">
       <div className="flex">
         <EmployerSidebar />
 
         <main className="min-w-0 flex-1">
-          <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+          <header className="sticky top-0 z-20 ws-workspace-header">
             <div className="mx-auto flex h-16 max-w-[1180px] items-center justify-between gap-4 px-4 sm:px-6">
               <div className="flex items-center gap-4">
                 <div>
@@ -189,7 +170,7 @@ export function EmployerJobPostingsPage() {
 
               <Link
                 to="/employer/job-postings/new"
-                className="inline-flex h-10 items-center gap-2 rounded-md bg-[#00B14F] px-4 text-sm font-bold text-white shadow-sm hover:bg-[#009643] transition-colors"
+                className="inline-flex h-10 items-center gap-2 rounded-md bg-action px-4 text-sm font-bold text-white shadow-sm hover:bg-action-hover transition-colors"
               >
                 <FilePlus2 size={16} />
                 Tạo bài đăng

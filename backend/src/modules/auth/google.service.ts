@@ -1,10 +1,13 @@
 import { OAuth2Client } from "google-auth-library";
 import { ENV } from "../../config/env.js";
-import { BadRequestError, UnauthorizedError } from "../../utils/errors.js";
+import {
+  BadRequestError,
+  UnauthorizedError,
+} from "../../shared/utils/errors.js";
 import {
   displayNameFromEmail,
   usernameFromEmail,
-} from "../../utils/username.js";
+} from "../../shared/utils/username.js";
 
 export interface GoogleUserInfo {
   sub: string;
@@ -19,15 +22,12 @@ export class GoogleAuthService {
   private client: OAuth2Client;
 
   constructor() {
-    if (!ENV.googleClientId) {
-      throw new BadRequestError("Google sign-in is not configured");
-    }
     this.client = new OAuth2Client(ENV.googleClientId);
   }
 
   async verifyIdToken(idToken: string): Promise<GoogleUserInfo> {
     if (!ENV.googleClientId) {
-      throw new BadRequestError("Google OAuth is not configured");
+      throw new BadRequestError("Đăng nhập Google chưa được cấu hình");
     }
 
     try {
@@ -38,18 +38,17 @@ export class GoogleAuthService {
 
       const payload = ticket.getPayload();
       if (!payload?.email || !payload.sub) {
-        throw new UnauthorizedError("Invalid Google token");
+        throw new UnauthorizedError("Mã đăng nhập Google không hợp lệ");
       }
 
       if (!payload.email_verified) {
-        throw new UnauthorizedError("Google email is not verified");
+        throw new UnauthorizedError("Email Google chưa được xác thực");
       }
 
       const email = payload.email.toLowerCase();
       const username = usernameFromEmail(email);
 
-      const fullName =
-        payload.name?.trim() || displayNameFromEmail(email);
+      const fullName = payload.name?.trim() || displayNameFromEmail(email);
 
       return {
         sub: payload.sub,
@@ -60,10 +59,13 @@ export class GoogleAuthService {
         ...(payload.picture ? { avatarUrl: payload.picture } : {}),
       };
     } catch (error) {
-      if (error instanceof UnauthorizedError || error instanceof BadRequestError) {
+      if (
+        error instanceof UnauthorizedError ||
+        error instanceof BadRequestError
+      ) {
         throw error;
       }
-      throw new UnauthorizedError("Google token verification failed");
+      throw new UnauthorizedError("Không thể xác thực mã đăng nhập Google");
     }
   }
 }

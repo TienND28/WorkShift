@@ -1,51 +1,47 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
-import { WorkShiftLogo } from "@/components/brand/WorkShiftLogo";
-import { LucideIcon } from "@/components/icons/LucideIcon";
-
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { OnboardingSetupHeader } from "@/features/onboarding/components/OnboardingSetupHeader";
 interface ProfileLayoutProps {
   children: ReactNode;
   title: string;
   backTo?: string;
   actions?: ReactNode;
 }
-
 export function ProfileLayout({
   children,
   title,
   backTo = "/",
   actions,
 }: ProfileLayoutProps) {
-  const showBack = Boolean(backTo && backTo !== "/");
-
+  const { logout } = useAuth();
+  const navigate = useNavigate();
   return (
     <div className="onboarding-shell">
-      <header className="app-header px-(--spacing-container-padding)">
-        <div className="flex w-28 shrink-0 items-center gap-0.5">
-          {showBack ? (
-            <Link
-              to={backTo}
-              className="p-2 text-on-surface-variant transition-colors hover:text-primary"
-              aria-label="Quay lại"
-            >
-              <LucideIcon name="arrow_back" size={22} />
+      <OnboardingSetupHeader
+        rightSlot={
+          <div className="flex items-center gap-4">
+            <Link to={backTo} className="font-semibold text-[#0a4b3e]">
+              Quay lại
             </Link>
-          ) : null}
-          <Link to="/" aria-label="WorkShift trang chủ">
-            <WorkShiftLogo className="h-8" />
-          </Link>
-        </div>
-
-        <h1 className="min-w-0 flex-1 truncate px-2 text-center text-sm font-semibold text-primary">
-          {title}
-        </h1>
-
-        <div className="flex w-28 shrink-0 items-center justify-end gap-2">
-          {actions}
-        </div>
-      </header>
-
-      <main className="onboarding-main flex-1 pb-10 pt-8">{children}</main>
+            {actions ?? (
+              <button
+                className="rounded-xl border border-[#e6e1d2] bg-white px-3 py-2 font-semibold"
+                type="button"
+                onClick={async () => {
+                  await logout();
+                  navigate("/");
+                }}
+              >
+                Đăng xuất
+              </button>
+            )}
+          </div>
+        }
+      />
+      <main aria-label={title} className="onboarding-main flex-1 pb-10 pt-8">
+        {children}
+      </main>
     </div>
   );
 }

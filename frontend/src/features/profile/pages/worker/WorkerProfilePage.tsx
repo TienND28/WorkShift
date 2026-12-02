@@ -2,12 +2,20 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Save } from "lucide-react";
 import { ProfileLayout } from "@/components/layout/ProfileLayout";
-import { useAuth } from "@/hooks/useAuth";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 import { workerApi, type WorkerProfile } from "@/lib/api/worker.api";
 import { userApi } from "@/lib/api/user.api";
 import { mediaUrl } from "@/lib/media";
 
-const WEEKDAY_LABELS = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
+const WEEKDAY_LABELS = [
+  "Chủ nhật",
+  "Thứ 2",
+  "Thứ 3",
+  "Thứ 4",
+  "Thứ 5",
+  "Thứ 6",
+  "Thứ 7",
+];
 
 function FieldLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -76,6 +84,23 @@ export function WorkerProfilePage() {
   return (
     <ProfileLayout title="Thông tin cá nhân">
       <div className="mx-auto max-w-[920px] space-y-5 px-4 pb-10">
+        <section className="ws-panel flex flex-wrap items-center justify-between gap-4 border-l-4 border-l-[#d6b345] p-5">
+          <div>
+            <h2 className="font-semibold text-[#0a4b3e]">
+              Thông tin để ứng tuyển
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Họ tên, ngày sinh, giới tính, email và số điện thoại. Các thiết
+              lập bên dưới là tùy chọn.
+            </p>
+          </div>
+          <Link
+            to="/onboarding/worker/personal"
+            className="inline-flex rounded-xl bg-action px-4 py-3 text-sm font-semibold text-white hover:bg-action-hover"
+          >
+            Cập nhật thông tin
+          </Link>
+        </section>
         <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
@@ -106,7 +131,7 @@ export function WorkerProfilePage() {
               type="button"
               onClick={handleSave}
               disabled={saving || loading}
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[#00B14F] px-4 text-sm font-bold text-white shadow-sm hover:bg-[#009643] disabled:pointer-events-none disabled:bg-slate-200 disabled:text-slate-500"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-action px-4 text-sm font-bold text-white shadow-sm hover:bg-action-hover disabled:pointer-events-none disabled:bg-slate-200 disabled:text-slate-500"
             >
               <Save size={16} />
               {saving ? "Đang lưu..." : "Lưu thay đổi"}

@@ -39,7 +39,7 @@ export type UpdateEmployerProfilePayload = {
   provinceId: string;
   districtId: string;
   wardId: string;
-  coordinates: { lat: number; lng: number };
+  coordinates?: { lat: number; lng: number };
   contactPhone: string;
   contactEmail: string;
 };

@@ -2,12 +2,14 @@ interface WorkShiftLogoProps {
   className?: string;
   size?: "sm" | "md";
   showText?: boolean;
+  inverse?: boolean;
 }
 
 export function WorkShiftLogo({
   className = "",
   size = "md",
   showText = true,
+  inverse = false,
 }: WorkShiftLogoProps) {
   const sizeClass =
     size === "sm"
@@ -22,14 +24,26 @@ export function WorkShiftLogo({
       aria-label="WorkShift"
     >
       <span
-        className={`inline-flex items-center justify-center bg-[#008A3D] font-black text-white shadow-sm ${sizeClass}`}
+        className={`inline-flex shrink-0 items-center justify-center ${sizeClass}`}
       >
-        W
+        <svg viewBox="0 0 40 40" className="h-full w-full" aria-hidden="true">
+          <rect width="40" height="40" rx="9" fill="#F3C644" />
+          <path
+            d="m8 12 5 16 7-11 7 11 5-16"
+            fill="none"
+            stroke="#242421"
+            strokeWidth="4"
+            strokeLinecap="square"
+            strokeLinejoin="miter"
+          />
+        </svg>
       </span>
 
       {showText && (
-        <span className={`font-extrabold text-[#008A3D] ${textClass}`}>
-          WorkShift
+        <span
+          className={`font-extrabold tracking-[-0.055em] ${inverse ? "text-white" : "text-[#242421]"} ${textClass}`}
+        >
+          workshift<span className="text-[#D3AA2D]">.</span>
         </span>
       )}
     </div>

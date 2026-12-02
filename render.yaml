@@ -4,15 +4,19 @@ services:
     runtime: node
     plan: free
     buildCommand: npm install --include=dev --prefix backend && npm install --prefix frontend && npm run build --prefix backend && npm run build --prefix frontend
-    startCommand: npm start
+    startCommand: npm run start:prod --prefix backend
     envVars:
       - key: NODE_ENV
         value: production
-      - key: MONGODB_URI
-        sync: false  # Bạn sẽ set giá trị này trên Render Dashboard
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_CA_CERT
+        sync: false  # Đường dẫn CA được cấp riêng trên môi trường triển khai
+      - key: DATABASE_POOL_SIZE
+        value: "5"
       - key: JWT_SECRET
         sync: false
       - key: JWT_REFRESH_SECRET
         sync: false
       - key: CORS_ORIGIN
-        value: "*"  # Hoặc domain cụ thể của bạn
+        sync: false

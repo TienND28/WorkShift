@@ -12,6 +12,56 @@ export type ChatMessageType =
   | "APPLICATION_SHARE"
   | "SYSTEM";
 
+export type ApplicationStatus =
+  | "PENDING"
+  | "SHORTLISTED"
+  | "ACCEPTED"
+  | "REJECTED"
+  | "CANCELLED"
+  | "EXPIRED";
+
+export type ApplicationShift = {
+  id: string;
+  jobId: string;
+  positionName?: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  salary: number;
+  genderRequirement?: "MALE" | "FEMALE" | "ANY";
+  totalSlots: number;
+  assignedCount: number;
+  reservedCount?: number;
+  status?: string;
+  isOpen?: boolean;
+};
+
+export type ApplicationJob = {
+  id: string;
+  title?: string;
+  positionName?: string;
+};
+
+export type ApplicationJobSnapshot = {
+  id: string;
+  title: string;
+  location?: string | Record<string, string>;
+  jobs: ApplicationJob[];
+  shiftDates: ApplicationShift[];
+};
+
+export type ChatMessageMetadata = {
+  type?: string;
+  status?: ApplicationStatus;
+  workerId?: string;
+  jobPostingId?: string;
+  shiftIds?: string[];
+  applicantNote?: string;
+  selectedShifts?: ApplicationShift[];
+  jobSnapshot?: ApplicationJobSnapshot;
+  [key: string]: unknown;
+};
+
 export type ChatUser = {
   _id?: string;
   id?: string;
@@ -19,6 +69,7 @@ export type ChatUser = {
   username?: string;
   email?: string;
   avatarUrl?: string | null;
+  dateOfBirth?: string | null;
 };
 
 export type Conversation = {
@@ -57,7 +108,7 @@ export type ChatMessage = {
   senderId: ChatUser;
   content: string;
   type: ChatMessageType;
-  metadata?: Record<string, unknown>;
+  metadata?: ChatMessageMetadata;
   createdAt: string;
   updatedAt: string;
 };
@@ -69,6 +120,7 @@ export type CreateConversationPayload = {
   contextId?: string;
   participantUserIds?: string[];
   initialMessage?: string;
+  shiftIds?: string[];
 };
 
 export const chatApi = {
@@ -86,10 +138,24 @@ export const chatApi = {
     );
   },
 
+  handleMessageAction(messageId: string, action: "SHORTLIST" | "ACCEPT" | "REJECT" | "CANCEL") {
+    return apiClient<ChatMessage>(`/chat/messages/${messageId}/action`, {
+      method: "POST",
+      body: JSON.stringify({ action }),
+    });
+  },
+
   listMessages(conversationId: string) {
     return apiClient<ChatMessage[]>(
-      `/chat/conversations/${conversationId}/messages?page=1&limit=50`,
+      `/chat/conversations/${conversationId}/messages?page=1&limit=30`,
     );
+  },
+
+  updateApplicationShifts(messageId: string, shiftIds: string[]) {
+    return apiClient<ChatMessage>(`/chat/messages/${messageId}/shifts`, {
+      method: "PATCH",
+      body: JSON.stringify({ shiftIds }),
+    });
   },
 
   sendMessage(conversationId: string, content: string) {

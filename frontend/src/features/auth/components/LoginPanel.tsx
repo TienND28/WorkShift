@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { GoogleSignInButton } from "@/features/auth/components/GoogleSignInButton";
-import { useAuth } from "@/hooks/useAuth";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 import { needsOnboarding, onboardingHomePath } from "@/lib/onboarding";
 
 export function LoginPanel() {

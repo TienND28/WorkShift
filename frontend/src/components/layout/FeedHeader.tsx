@@ -1,8 +1,8 @@
 import { Bell, Search, UserRound } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { WorkShiftLogo } from "@/components/brand/WorkShiftLogo";
-import { useAuth } from "@/hooks/useAuth";
-import { useAuthPrompt } from "@/features/auth/context/AuthPromptContext";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { useAuthPrompt } from "@/features/auth/hooks/useAuthPrompt";
 
 const tabs = [
   { label: "Tuyển dụng Casual", path: "/jobs/casual" },
@@ -87,7 +87,7 @@ export function FeedHeader() {
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#00B14F] text-white">
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-action text-white">
                     <UserRound className="h-4 w-4" />
                   </span>
                 )}
@@ -100,7 +100,7 @@ export function FeedHeader() {
             <button
               type="button"
               onClick={() => openAuthPrompt()}
-              className="inline-flex h-10 items-center justify-center rounded-full bg-[#00B14F] hover:bg-[#009643] px-5 text-sm font-bold text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00B14F] focus-visible:ring-offset-2"
+              className="inline-flex h-10 items-center justify-center rounded-full bg-action hover:bg-action-hover px-5 text-sm font-bold text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00B14F] focus-visible:ring-offset-2"
             >
               Đăng nhập
             </button>

@@ -37,72 +37,6 @@ export function isAddressReadyForMap(
   return Boolean(address.trim() && provinceId && districtId && wardId);
 }
 
-async function geocodeViaNominatim(
-  query: string,
-): Promise<GeocodeResult | null> {
-  const url = new URL("https://nominatim.openstreetmap.org/search");
-  url.searchParams.set("format", "json");
-  url.searchParams.set("q", query);
-  url.searchParams.set("countrycodes", "vn");
-  url.searchParams.set("limit", "1");
-
-  const res = await fetch(url.toString(), {
-    headers: { Accept: "application/json" },
-  });
-
-  if (!res.ok) return null;
-
-  const data = (await res.json()) as { lat: string; lon: string }[];
-  if (!data[0]) return null;
-
-  return {
-    lat: Number.parseFloat(data[0].lat),
-    lng: Number.parseFloat(data[0].lon),
-    locationType: "APPROXIMATE",
-  };
-}
-
-async function geocodeViaGoogleRest(
-  query: string,
-): Promise<GeocodeResult | null> {
-  const apiKey = getMapsApiKey();
-  if (!apiKey) return null;
-
-  const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
-  url.searchParams.set("address", query);
-  url.searchParams.set("key", apiKey);
-  url.searchParams.set("region", "vn");
-  url.searchParams.set("language", "vi");
-  url.searchParams.set("components", "country:VN");
-
-  const res = await fetch(url.toString());
-  if (!res.ok) return null;
-
-  const data = (await res.json()) as {
-    status: string;
-    error_message?: string;
-    results?: {
-      geometry: {
-        location: { lat: number; lng: number };
-        location_type?: string;
-      };
-    }[];
-  };
-
-  if (import.meta.env.DEV && data.status !== "OK") {
-    console.warn("[geocode] Google REST:", data.status, data.error_message);
-  }
-
-  if (data.status !== "OK" || !data.results?.[0]) return null;
-
-  const { location, location_type } = data.results[0].geometry;
-  return {
-    lat: location.lat,
-    lng: location.lng,
-    locationType: location_type,
-  };
-}
-
 /** Dùng Geocoder từ Maps JavaScript API — cùng API key, cần bật Geocoding API */
 export async function geocodeViaJsApi(
   query: string,
@@ -149,13 +83,10 @@ export async function geocodeAddress(
     const viaJs = await geocodeViaJsApi(query);
     if (viaJs) return viaJs;
   } catch {
-    /* Maps JS chưa load — thử REST */
+    /* Bản đồ chưa sẵn sàng; giao diện cho phép thử lại hoặc chọn ghim. */
   }
 
-  const viaRest = await geocodeViaGoogleRest(query);
-  if (viaRest) return viaRest;
-
-  return geocodeViaNominatim(query);
+  return null;
 }
 
 export function buildMapEmbedUrl(coords: { lat: number; lng: number }): string {

@@ -2,23 +2,21 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ProtectedRoute } from "@/app/ProtectedRoute";
 import { OnboardingRoute } from "@/app/OnboardingRoute";
-import { OnboardingGuard } from "@/app/OnboardingGuard";
+
 import { AdminRoute } from "@/app/AdminRoute";
-import { FeedLayout } from "@/components/layout/FeedLayout";
+import { PublicLayout } from "@/features/home/components/PublicLayout";
 import { AuthPromptProvider } from "@/features/auth/context/AuthPromptContext";
 import { HomeFeedLayout } from "@/features/home/components/HomeFeedLayout";
+import { AccountAccessPage } from "@/features/auth/pages/AccountAccessPage";
 
 const HomePage = lazy(() =>
-  import("@/pages/HomePage").then((m) => ({ default: m.HomePage })),
-);
-const LongTermJobsPage = lazy(() =>
-  import("@/pages/LongTermJobsPage").then((m) => ({
-    default: m.LongTermJobsPage,
+  import("@/features/home/pages/HomePage").then((m) => ({
+    default: m.HomePage,
   })),
 );
-const RoleSelectPage = lazy(() =>
-  import("@/features/onboarding/pages/RoleSelectPage").then((m) => ({
-    default: m.RoleSelectPage,
+const LongTermJobsPage = lazy(() =>
+  import("@/features/home/pages/LongTermJobsPage").then((m) => ({
+    default: m.LongTermJobsPage,
   })),
 );
 const WorkerPersonalPage = lazy(() =>
@@ -27,24 +25,32 @@ const WorkerPersonalPage = lazy(() =>
   })),
 );
 const WorkerPositionsPage = lazy(() =>
-  import("@/features/onboarding/pages/worker/WorkerPositionsPage").then((m) => ({
-    default: m.WorkerPositionsPage,
-  })),
+  import("@/features/onboarding/pages/worker/WorkerPositionsPage").then(
+    (m) => ({
+      default: m.WorkerPositionsPage,
+    }),
+  ),
 );
 const WorkerLocationsPage = lazy(() =>
-  import("@/features/onboarding/pages/worker/WorkerLocationsPage").then((m) => ({
-    default: m.WorkerLocationsPage,
-  })),
+  import("@/features/onboarding/pages/worker/WorkerLocationsPage").then(
+    (m) => ({
+      default: m.WorkerLocationsPage,
+    }),
+  ),
 );
 const WorkerAvailabilityPage = lazy(() =>
-  import("@/features/onboarding/pages/worker/WorkerAvailabilityPage").then((m) => ({
-    default: m.WorkerAvailabilityPage,
-  })),
+  import("@/features/onboarding/pages/worker/WorkerAvailabilityPage").then(
+    (m) => ({
+      default: m.WorkerAvailabilityPage,
+    }),
+  ),
 );
 const EmployerSetupPage = lazy(() =>
-  import("@/features/onboarding/pages/employer/EmployerSetupPage").then((m) => ({
-    default: m.EmployerSetupPage,
-  })),
+  import("@/features/onboarding/pages/employer/EmployerSetupPage").then(
+    (m) => ({
+      default: m.EmployerSetupPage,
+    }),
+  ),
 );
 const EmployerDashboardPage = lazy(() =>
   import("@/features/employer/pages/EmployerDashboardPage").then((m) => ({
@@ -62,9 +68,11 @@ const EmployerJobPostingsPage = lazy(() =>
   })),
 );
 const EmployerJobPostingManagePage = lazy(() =>
-  import("@/features/employer/pages/EmployerJobPostingManagePage").then((m) => ({
-    default: m.EmployerJobPostingManagePage,
-  })),
+  import("@/features/employer/pages/EmployerJobPostingManagePage").then(
+    (m) => ({
+      default: m.EmployerJobPostingManagePage,
+    }),
+  ),
 );
 const EmployerProfilePage = lazy(() =>
   import("@/features/profile/pages/employer/EmployerProfilePage").then((m) => ({
@@ -97,9 +105,9 @@ const OrganizationProfilePage = lazy(() =>
   ),
 );
 const OrganizationPositionsPage = lazy(() =>
-  import(
-    "@/features/profile/pages/organization/OrganizationPositionsPage"
-  ).then((m) => ({ default: m.OrganizationPositionsPage })),
+  import("@/features/profile/pages/organization/OrganizationPositionsPage").then(
+    (m) => ({ default: m.OrganizationPositionsPage }),
+  ),
 );
 const AdminDashboardPage = lazy(() =>
   import("@/features/admin/pages/AdminDashboardPage").then((m) => ({
@@ -116,7 +124,42 @@ const PositionsPage = lazy(() =>
     default: m.PositionsPage,
   })),
 );
+const JobDetailPage = lazy(() =>
+  import("@/features/home/pages/JobDetailPage").then((m) => ({
+    default: m.JobDetailPage,
+  })),
+);
+const AppliedJobsPage = lazy(() =>
+  import("@/features/applications/pages/AppliedJobsPage").then((m) => ({
+    default: m.AppliedJobsPage,
+  })),
+);
+const WorkerSchedulePage = lazy(() =>
+  import("@/features/applications/pages/WorkerSchedulePage").then((m) => ({
+    default: m.WorkerSchedulePage,
+  })),
+);
 
+const WorkerHomePage = lazy(() =>
+  import("@/features/home/pages/WorkerHomePage").then((m) => ({
+    default: m.WorkerHomePage,
+  })),
+);
+const EmployerHomePage = lazy(() =>
+  import("@/features/home/pages/EmployerHomePage").then((m) => ({
+    default: m.EmployerHomePage,
+  })),
+);
+const LoginPage = lazy(() =>
+  import("@/features/auth/pages/LoginPage").then((m) => ({
+    default: m.LoginPage,
+  })),
+);
+const ReviewRoutes = lazy(() =>
+  import("@/features/review/ReviewRoutes").then((m) => ({
+    default: m.ReviewRoutes,
+  })),
+);
 function RouteFallback() {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-white">
@@ -126,21 +169,57 @@ function RouteFallback() {
 }
 
 export function AppRouter() {
+  if (import.meta.env.VITE_WORKSHIFT_REVIEW_UI === "true")
+    return (
+      <BrowserRouter>
+        <Suspense fallback={<RouteFallback />}>
+          <ReviewRoutes />
+        </Suspense>
+      </BrowserRouter>
+    );
+
   return (
     <BrowserRouter>
       <AuthPromptProvider>
         <Suspense fallback={<RouteFallback />}>
           <Routes>
-            <Route path="/" element={<FeedLayout />}>
-              <Route index element={<Navigate to="/jobs/casual" replace />} />
+            <Route element={<PublicLayout />}>
+              <Route path="/" element={<WorkerHomePage />} />
+              <Route path="/employers" element={<EmployerHomePage />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<LoginPage registering />} />
+              <Route path="/employers/login" element={<LoginPage employer />} />
               <Route
-                path="jobs"
+                path="/employers/register"
+                element={<LoginPage employer registering />}
+              />
+              <Route
+                path="/admin/login"
+                element={<AccountAccessPage audience="admin" />}
+              />
+              <Route
+                path="/jobs/casual/:postingId"
+                element={<JobDetailPage />}
+              />
+              <Route
+                path="/applications"
                 element={
-                  <OnboardingGuard>
-                    <HomeFeedLayout />
-                  </OnboardingGuard>
+                  <ProtectedRoute>
+                    <AppliedJobsPage />
+                  </ProtectedRoute>
                 }
-              >
+              />
+
+              <Route
+                path="/worker/schedule"
+                element={
+                  <ProtectedRoute>
+                    <WorkerSchedulePage />
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route path="/jobs" element={<HomeFeedLayout />}>
                 <Route index element={<Navigate to="/jobs/casual" replace />} />
                 <Route path="casual" element={<HomePage />} />
                 <Route path="long-term" element={<LongTermJobsPage />} />
@@ -149,13 +228,7 @@ export function AppRouter() {
 
             <Route
               path="/onboarding"
-              element={
-                <ProtectedRoute>
-                  <OnboardingRoute>
-                    <RoleSelectPage />
-                  </OnboardingRoute>
-                </ProtectedRoute>
-              }
+              element={<Navigate to="/login" replace />}
             />
             <Route
               path="/onboarding/worker/personal"
@@ -339,7 +412,6 @@ export function AppRouter() {
               }
             />
 
-            <Route path="/login" element={<Navigate to="/" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
