@@ -1,7 +1,9 @@
-import type { AuthUser } from "@/types/auth.types";
+import type { AuthUser } from "@/features/auth/types/auth.types";
 
 export function needsOnboarding(user: AuthUser | null): boolean {
-  return Boolean(user?.onboarding?.needsOnboarding);
+  return Boolean(
+    user?.onboarding?.needsOnboarding && !user.profileTypes.includes("WORKER"),
+  );
 }
 
 export function onboardingHomePath(user: AuthUser): string {

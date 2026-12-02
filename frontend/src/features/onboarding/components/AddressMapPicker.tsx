@@ -20,6 +20,7 @@ interface AddressMapPickerProps {
   coordinates: Coordinates;
   onCoordinatesChange: (coords: Coordinates) => void;
   compact?: boolean;
+  onValidityChange?: (valid: boolean) => void;
 }
 
 export function AddressMapPicker({
@@ -29,6 +30,7 @@ export function AddressMapPicker({
   coordinates,
   onCoordinatesChange,
   compact = false,
+  onValidityChange,
 }: AddressMapPickerProps) {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<GoogleMaps>(null);
@@ -43,13 +45,13 @@ export function AddressMapPicker({
   const fullQuery = buildFullAddressQuery(address, locationLabel);
 
   const initInteractiveMap = useCallback(
-    async (center: Coordinates) => {
+    async (center: Coordinates, requestId = geocodeRequestId.current) => {
       if (!mapRef.current) return false;
 
       try {
         const g = await loadGoogleMaps();
 
-        if (!mapRef.current) return false;
+        if (!mapRef.current || requestId !== geocodeRequestId.current) return false;
 
         const map = new g.maps.Map(mapRef.current, {
           center,
@@ -68,6 +70,7 @@ export function AddressMapPicker({
         marker.addListener("dragend", () => {
           const pos = marker.getPosition();
           if (pos) {
+            onValidityChange?.(true);
             onCoordinatesChange({ lat: pos.lat(), lng: pos.lng() });
           }
         });
@@ -75,6 +78,7 @@ export function AddressMapPicker({
         map.addListener("click", (e: GoogleMaps) => {
           if (!e.latLng) return;
           marker.setPosition(e.latLng);
+          onValidityChange?.(true);
           onCoordinatesChange({
             lat: e.latLng.lat(),
             lng: e.latLng.lng(),
@@ -87,6 +91,7 @@ export function AddressMapPicker({
         setMode("interactive");
         return true;
       } catch (e) {
+        if (requestId !== geocodeRequestId.current) return false;
         setInteractiveError(
           e instanceof Error ? e.message : "Không tải được bản đồ tương tác",
         );
@@ -94,11 +99,13 @@ export function AddressMapPicker({
         return false;
       }
     },
-    [onCoordinatesChange],
+    [onCoordinatesChange, onValidityChange],
   );
 
   // Auto geocode when address is complete
   useEffect(() => {
+    const requestId = ++geocodeRequestId.current;
+    onValidityChange?.(false);
     if (!isReady || !fullQuery) {
       setMode("idle");
       setGeocodeFailed(false);
@@ -112,7 +119,7 @@ export function AddressMapPicker({
     mapInstance.current = null;
     markerRef.current = null;
 
-    const requestId = ++geocodeRequestId.current;
+    setGeocodeFailed(false);
     setMode("geocoding");
 
     const timer = window.setTimeout(async () => {
@@ -122,6 +129,7 @@ export function AddressMapPicker({
 
         if (result) {
           onCoordinatesChange(result);
+          onValidityChange?.(true);
           setGeocodeFailed(false);
         } else {
           setGeocodeFailed(true);
@@ -130,8 +138,9 @@ export function AddressMapPicker({
         interactiveTried.current = true;
         const ok = await initInteractiveMap(
           result ?? { lat: coordinates.lat, lng: coordinates.lng },
+          requestId,
         );
-        if (!ok) setMode("embed");
+        if (requestId === geocodeRequestId.current && !ok) setMode("embed");
       } catch {
         if (requestId === geocodeRequestId.current) {
           setGeocodeFailed(true);
@@ -140,7 +149,10 @@ export function AddressMapPicker({
       }
     }, 700);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      ++geocodeRequestId.current;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-run when address query changes
   }, [isReady, fullQuery]);
 
@@ -165,7 +177,9 @@ export function AddressMapPicker({
     );
   }
 
-  const embedUrl = buildMapEmbedUrl(coordinates);
+  const embedUrl = geocodeFailed
+    ? `https://www.google.com/maps?q=${encodeURIComponent(fullQuery)}&output=embed`
+    : buildMapEmbedUrl(coordinates);
   const showInteractive = mode === "interactive";
 
   return (
@@ -173,15 +187,16 @@ export function AddressMapPicker({
       <div className="flex items-center justify-between gap-2">
         <span className="onboarding-label">Vị trí trên bản đồ</span>
         {mode === "geocoding" ? (
-          <span className="text-sm text-on-surface-variant">Đang định vị...</span>
+          <span className="text-sm text-on-surface-variant">
+            Đang định vị...
+          </span>
         ) : null}
       </div>
 
       {geocodeFailed ? (
         <p className="text-xs text-amber-700">
-          Không định vị được từ địa chỉ — hãy bật <strong>Geocoding API</strong>{" "}
-          trên cùng API key (Google Cloud Console), hoặc nhấn/kéo ghim trên bản
-          đồ để chọn vị trí thủ công.
+          Chưa tìm được vị trí chính xác từ địa chỉ. Hãy kiểm tra lại số nhà,
+          tên đường hoặc chọn vị trí thủ công trên bản đồ.
         </p>
       ) : (
         <p className="text-xs text-on-surface-variant">
@@ -215,10 +230,8 @@ export function AddressMapPicker({
 
       {interactiveError && mode === "embed" ? (
         <p className="text-xs text-on-surface-variant">
-          Đang dùng bản đồ xem trước. Để kéo ghim, bật{" "}
-          <strong>Maps JavaScript API</strong> và thêm{" "}
-          <code className="text-[11px]">http://localhost:5173/*</code> vào HTTP
-          referrer của API key trên Google Cloud Console.
+          Đang hiển thị bản đồ xem trước. Bản đồ tương tác hiện chưa sẵn sàng;
+          bạn có thể thử tải lại trang.
         </p>
       ) : null}
     </div>

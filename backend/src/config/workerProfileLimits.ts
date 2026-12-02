@@ -1,4 +1,4 @@
-import { WorkerMembershipTier } from "../common/enums/workerMembershipTier.enum.js";
+import { WorkerMembershipTier } from "../shared/enums/workerMembershipTier.enum.js";
 
 /** Giới hạn một trường trên hồ sơ worker (theo gói). */
 export interface WorkerProfileLimits {

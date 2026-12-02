@@ -8,7 +8,7 @@ import {
   employerIndustryLabel,
   employerIndustryPlaceholder,
 } from "@/lib/catalog-labels";
-import { useAuth } from "@/hooks/useAuth";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 
 type LocationState = { verificationLevel?: 1 | 2 };
 

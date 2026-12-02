@@ -3,11 +3,12 @@ import {
   sendCreated,
   sendPaginated,
   sendSuccess,
-} from "../../common/response/response.util.js";
+} from "../../shared/http/response/response.util.js";
 import { chatService } from "./chat.service.js";
 import type {
   CreateConversationInput,
   SendMessageInput,
+  UpdateApplicationShiftsInput,
 } from "./chat.schema.js";
 
 export const ChatController = {
@@ -69,6 +70,37 @@ export const ChatController = {
         String(req.params.conversationId),
       );
       return sendSuccess(res, result, "Đã đánh dấu là đã đọc");
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async handleMessageAction(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await chatService.handleMessageAction(
+        req.user!,
+        String(req.params.messageId),
+        req.body.action as "SHORTLIST" | "ACCEPT" | "REJECT" | "CANCEL",
+      );
+      return sendSuccess(res, result, "Thao tác thành công");
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async updateApplicationShifts(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ) {
+    try {
+      const { shiftIds } = req.body as UpdateApplicationShiftsInput;
+      const result = await chatService.updateApplicationShifts(
+        req.user!,
+        String(req.params.messageId),
+        shiftIds,
+      );
+      return sendSuccess(res, result, "Đã cập nhật ca ứng tuyển");
     } catch (error) {
       next(error);
     }

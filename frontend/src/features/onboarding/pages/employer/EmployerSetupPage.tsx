@@ -1,3 +1,4 @@
+import { EmployerGuidelines } from "../../components/EmployerGuidelines";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
@@ -9,21 +10,14 @@ import {
 } from "@/features/onboarding/components/OnboardingFormField";
 import { AddressMapPicker } from "@/features/onboarding/components/AddressMapPicker";
 import { catalogApi, type CatalogItem } from "@/lib/api/catalog.api";
-import { employerApi, type RecruiterTitle } from "@/lib/api/employer.api";
+import { employerApi } from "@/lib/api/employer.api";
 import {
   employerIndustryLabel,
   employerIndustryPlaceholder,
 } from "@/lib/catalog-labels";
 import { getDefaultCoordinates, isAddressReadyForMap } from "@/lib/google-maps";
 import { mediaUrl } from "@/lib/media";
-import { useAuth } from "@/hooks/useAuth";
-
-const RECRUITER_TITLES: { value: RecruiterTitle; label: string }[] = [
-  { value: "OWNER", label: "Chủ cửa hàng / Chủ doanh nghiệp" },
-  { value: "MANAGER", label: "Quản lý" },
-  { value: "HR", label: "Nhân sự (HR)" },
-  { value: "OTHER", label: "Khác" },
-];
+import { useAuth } from "@/features/auth/hooks/useAuth";
 
 function SetupSection({
   icon,
@@ -35,8 +29,8 @@ function SetupSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="space-y-4">
-      <div className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-wide text-on-surface">
+    <section className="ws-panel space-y-5 p-5 sm:p-6">
+      <div className="flex items-center gap-3 border-b border-[#eee7d6] pb-4 text-sm font-semibold text-[#0a4b3e]">
         <LucideIcon name={icon} size={16} strokeWidth={2.4} />
         <span>{title}</span>
       </div>
@@ -61,12 +55,11 @@ export function EmployerSetupPage() {
   const [organizationType, setOrganizationType] = useState("");
   const [taxCode, setTaxCode] = useState("");
   const [recruiterName, setRecruiterName] = useState(user?.fullName ?? "");
-  const [recruiterTitle, setRecruiterTitle] = useState<RecruiterTitle | "">("");
-  const [recruiterTitleOther, setRecruiterTitleOther] = useState("");
   const [address, setAddress] = useState("");
   const [provinceId, setProvinceId] = useState("");
   const [districtId, setDistrictId] = useState("");
   const [wardId, setWardId] = useState("");
+  const [mapValid, setMapValid] = useState(false);
   const [coordinates, setCoordinates] = useState(getDefaultCoordinates());
   const [contactPhone, setContactPhone] = useState(user?.phone ?? "");
   const [contactEmail, setContactEmail] = useState(user?.email ?? "");
@@ -87,13 +80,11 @@ export function EmployerSetupPage() {
       .getProfile()
       .then(async (profile) => {
         if (profile.businessName) setBusinessName(profile.businessName);
-        if (profile.organizationType) setOrganizationType(profile.organizationType);
+        if (profile.organizationType)
+          setOrganizationType(profile.organizationType);
         if (profile.taxCode) setTaxCode(profile.taxCode);
         if (profile.recruiterName) setRecruiterName(profile.recruiterName);
-        if (profile.recruiterTitle) setRecruiterTitle(profile.recruiterTitle);
-        if (profile.recruiterTitleOther) {
-          setRecruiterTitleOther(profile.recruiterTitleOther);
-        }
+
         if (profile.address) setAddress(profile.address);
         if (profile.provinceId) setProvinceId(profile.provinceId);
         if (profile.districtId) setDistrictId(profile.districtId);
@@ -159,15 +150,11 @@ export function EmployerSetupPage() {
     organizationType,
     ...(taxCode.trim() ? { taxCode: taxCode.trim() } : {}),
     recruiterName: recruiterName.trim(),
-    ...(recruiterTitle ? { recruiterTitle } : {}),
-    ...(recruiterTitle === "OTHER" && recruiterTitleOther.trim()
-      ? { recruiterTitleOther: recruiterTitleOther.trim() }
-      : {}),
     address: address.trim(),
     provinceId,
     districtId,
     wardId,
-    coordinates,
+    ...(mapValid ? { coordinates } : {}),
     contactPhone: contactPhone.trim(),
     contactEmail: contactEmail.trim(),
   });
@@ -187,7 +174,10 @@ export function EmployerSetupPage() {
       setError("Vui lòng điền đầy đủ thông tin bắt buộc");
       return false;
     }
-    if (!emailVerified) {
+    if (
+      !emailVerified &&
+      contactEmail.trim().toLowerCase() !== user?.email?.toLowerCase()
+    ) {
       setError("Vui lòng xác thực email liên hệ trước khi hoàn tất");
       return false;
     }
@@ -245,6 +235,13 @@ export function EmployerSetupPage() {
     }
   };
 
+  useEffect(() => {
+    if (error)
+      document
+        .getElementById("employer-setup-error")
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [error]);
+
   const handleFinish = async () => {
     if (!validateForm()) return;
 
@@ -256,9 +253,17 @@ export function EmployerSetupPage() {
         setLogoPreview(mediaUrl(uploaded.logo));
       }
 
-      await employerApi.updateProfile(buildPayload());
+      const profile = await employerApi.updateProfile(buildPayload());
+      if (!profile.isComplete) {
+        setError(
+          "Thông tin đã được lưu. Vui lòng xác thực email liên hệ để hoàn tất.",
+        );
+        return;
+      }
       await refreshMe();
-      navigate(isEditMode ? "/profile/employer" : "/", { replace: true });
+      navigate(isEditMode ? "/profile/employer" : "/employer/dashboard", {
+        replace: true,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Lưu hồ sơ thất bại");
     } finally {
@@ -278,10 +283,15 @@ export function EmployerSetupPage() {
       centered
       wide
       className="max-w-[800px] pb-40 pt-5"
-      title={isEditMode ? "Chỉnh sửa thông tin doanh nghiệp" : "Thông tin doanh nghiệp"}
+      title={
+        isEditMode
+          ? "Chỉnh sửa thông tin doanh nghiệp"
+          : "Thông tin doanh nghiệp"
+      }
       subtitle="Hoàn thiện hồ sơ để bắt đầu kết nối với những ứng viên tiềm năng nhất."
     >
       <div className="mx-auto w-full max-w-[640px] space-y-7 pb-36">
+        {!isEditMode && <EmployerGuidelines />}
         <div className="flex flex-col items-center">
           <button
             type="button"
@@ -298,7 +308,11 @@ export function EmployerSetupPage() {
                   referrerPolicy="no-referrer"
                 />
               ) : (
-                <LucideIcon name="add_a_photo" size={30} className="text-on-surface-variant" />
+                <LucideIcon
+                  name="add_a_photo"
+                  size={30}
+                  className="text-on-surface-variant"
+                />
               )}
             </div>
             <span className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-background bg-primary text-on-primary shadow-sm">
@@ -360,26 +374,12 @@ export function EmployerSetupPage() {
               onChange={(e) => setRecruiterName(e.target.value)}
               placeholder="Họ và tên"
             />
-            <OnboardingSelectField
-              label="Chức vụ"
-              value={recruiterTitle}
-              onChange={(e) => setRecruiterTitle(e.target.value as RecruiterTitle | "")}
-            >
-              <option value="">Chọn chức vụ của bạn</option>
-              {RECRUITER_TITLES.map((title) => (
-                <option key={title.value} value={title.value}>
-                  {title.label}
-                </option>
-              ))}
-            </OnboardingSelectField>
-            {recruiterTitle === "OTHER" ? (
-              <OnboardingFormField
-                label="Chức vụ khác"
-                value={recruiterTitleOther}
-                onChange={(e) => setRecruiterTitleOther(e.target.value)}
-                placeholder="Ví dụ: Trưởng chi nhánh"
-              />
-            ) : null}
+            <div className="rounded-xl border border-[#e4dcc5] bg-[#faf6e9] p-4">
+              <p className="text-xs text-slate-500">Vai trò tài khoản</p>
+              <p className="mt-1 text-sm font-semibold text-[#0a4b3e]">
+                Nhà tuyển dụng
+              </p>
+            </div>
             <OnboardingFormField
               label="Số điện thoại"
               value={contactPhone}
@@ -398,8 +398,12 @@ export function EmployerSetupPage() {
                 }}
                 placeholder="email@company.com"
               />
-              {emailVerified ? (
-                <p className="text-xs font-semibold text-green-700">Email đã xác thực</p>
+              {emailVerified ||
+              contactEmail.trim().toLowerCase() ===
+                user?.email?.toLowerCase() ? (
+                <p className="text-xs font-semibold text-green-700">
+                  Email đã xác thực
+                </p>
               ) : (
                 <button
                   type="button"
@@ -436,6 +440,10 @@ export function EmployerSetupPage() {
         </SetupSection>
 
         <SetupSection icon="apartment" title="Địa chỉ trụ sở">
+          <p className="text-xs leading-6 text-slate-500">
+            Chọn địa chỉ theo danh mục tỉnh, quận/huyện và phường/xã trước tháng
+            7/2025. Vị trí bản đồ là tùy chọn; bạn có thể bổ sung sau nếu chưa định vị được.
+          </p>
           <div className="grid gap-4 sm:grid-cols-3">
             <OnboardingSelectField
               label="Tỉnh/Thành phố"
@@ -497,6 +505,7 @@ export function EmployerSetupPage() {
                 isReady={addressReadyForMap}
                 coordinates={coordinates}
                 onCoordinatesChange={setCoordinates}
+                onValidityChange={setMapValid}
                 compact
               />
             </div>
@@ -504,7 +513,15 @@ export function EmployerSetupPage() {
         </SetupSection>
 
         {info ? <p className="text-sm text-green-700">{info}</p> : null}
-        {error ? <p className="text-sm text-red-600">{error}</p> : null}
+        {error ? (
+          <p
+            id="employer-setup-error"
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          >
+            {error}
+          </p>
+        ) : null}
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border-subtle bg-background/95 px-5 py-4 backdrop-blur">
@@ -513,7 +530,9 @@ export function EmployerSetupPage() {
             type="button"
             variant="ghost"
             className="flex-1"
-            onClick={() => navigate(isEditMode ? "/profile/employer" : "/onboarding")}
+            onClick={() =>
+              navigate(isEditMode ? "/profile/employer" : "/onboarding")
+            }
           >
             Quay lại
           </Button>
@@ -522,7 +541,7 @@ export function EmployerSetupPage() {
             className="flex-[2] bg-primary text-on-primary hover:bg-primary/90"
             onClick={handleFinish}
             loading={loading}
-            disabled={!emailVerified}
+            disabled={loading}
           >
             {isEditMode ? "Lưu thay đổi" : "Hoàn tất thiết lập"}
           </Button>

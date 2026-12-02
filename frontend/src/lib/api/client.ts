@@ -1,4 +1,4 @@
-import type { ApiResponse } from "@/types/auth.types";
+import type { ApiResponse } from "@/features/auth/types/auth.types";
 import { tokenStorage } from "@/lib/auth/storage";
 
 const API_BASE = import.meta.env.VITE_API_URL || "/api";
@@ -72,7 +72,8 @@ export async function apiClient<T>(
   };
 
   if (!response.ok) {
-    const err = new Error(json.message || "Request failed") as Error & {
+    const issues = (json as { errors?: { message?: string }[] }).errors;
+    const err = new Error((Array.isArray(issues) && issues[0]?.message) || json.message || "Không thể xử lý yêu cầu.") as Error & {
       status: number;
     };
     err.status = response.status;

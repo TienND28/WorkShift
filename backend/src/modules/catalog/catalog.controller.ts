@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
-import { sendSuccess } from "../../common/response/response.util.js";
+import { sendSuccess } from "../../shared/http/response/response.util.js";
 import { catalogService } from "./catalog.service.js";
 
 export const CatalogController = {

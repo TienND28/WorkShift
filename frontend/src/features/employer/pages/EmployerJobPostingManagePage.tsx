@@ -15,8 +15,8 @@ import {
   Undo2,
 } from "lucide-react";
 import { EmployerSidebar } from "@/components/layout/EmployerSidebar";
-import { useAuth } from "@/hooks/useAuth";
-import { chatApi, type ChatMessage, type ConversationListItem } from "@/lib/api/chat.api";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { chatApi, type ConversationListItem } from "@/lib/api/chat.api";
 import { employerApi } from "@/lib/api/employer.api";
 import { jobPostingApi } from "@/lib/api/job-posting.api";
 import { organizationApi } from "@/lib/api/organization.api";
@@ -110,10 +110,14 @@ function ShiftCalendarGrid({
     });
   }, [shiftDates]);
 
-  // Quick lookup: (jobId, date, startTime, endTime) -> shift
+  // Quick lookup: (jobId, date, startTime, endTime) -> shifts array
   const shiftLookup = useMemo(() => {
-    const m = new Map<string, ShiftDateInfo>();
-    shiftDates.forEach((s) => { m.set(`${s.jobId}|${s.date}|${s.startTime}|${s.endTime}`, s); });
+    const m = new Map<string, ShiftDateInfo[]>();
+    shiftDates.forEach((s) => {
+      const key = `${s.jobId}|${s.date}|${s.startTime}|${s.endTime}`;
+      if (!m.has(key)) m.set(key, []);
+      m.get(key)!.push(s);
+    });
     return m;
   }, [shiftDates]);
 
@@ -163,7 +167,7 @@ function ShiftCalendarGrid({
     }
   };
 
-  const handleKeyDownSave = (e: React.KeyboardEvent<HTMLInputElement>, shiftId: string, shift: ShiftDateInfo) => {
+  const handleKeyDownSave = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
       (e.target as HTMLInputElement).blur();
     } else if (e.key === "Escape") {
@@ -264,10 +268,11 @@ function ShiftCalendarGrid({
                   </td>
 
                   {/* Date cells — hover-to-edit identical to feed */}
+                  {/* Date cells — hover-to-edit identical to feed */}
                   {sortedDates.map((date) => {
-                    const shift = shiftLookup.get(`${row.jobId}|${date}|${row.startTime}|${row.endTime}`);
+                    const matchedShifts = shiftLookup.get(`${row.jobId}|${date}|${row.startTime}|${row.endTime}`) || [];
 
-                    if (!shift) {
+                    if (matchedShifts.length === 0) {
                       return (
                         <td key={date} className="border border-slate-300 p-1 text-center align-middle bg-[var(--row-bg)] group-hover:bg-slate-100/40 transition-colors">
                           <span className="text-slate-300 text-xs select-none">—</span>
@@ -275,104 +280,102 @@ function ShiftCalendarGrid({
                       );
                     }
 
-                    const editState = editingShifts[shift.id];
-                    const totalSlots = editState?.totalSlots ?? shift.totalSlots;
-                    const assignedCount = editState?.assignedCount ?? shift.assignedCount;
-                    const remainingCount = Math.max(0, totalSlots - assignedCount);
-                    const isSaving = editState?.saving ?? false;
-                    const isSuccess = editState?.success ?? false;
-
                     return (
                       <td
                         key={date}
                         className="w-[90px] min-w-[90px] border border-slate-300 p-1 align-middle text-center bg-[var(--row-bg)] group-hover:bg-slate-100/40 transition-colors"
                       >
-                        <div className="group/cell w-full min-h-[36px] flex flex-col justify-center items-center relative">
+                        <div className="flex flex-col gap-1.5 py-1 justify-center items-center">
+                          {matchedShifts.map((shift) => {
+                            const editState = editingShifts[shift.id];
+                            const totalSlots = editState?.totalSlots ?? shift.totalSlots;
+                            const assignedCount = editState?.assignedCount ?? shift.assignedCount;
+                            const remainingCount = Math.max(0, totalSlots - assignedCount);
+                            const isSaving = editState?.saving ?? false;
+                            const isSuccess = editState?.success ?? false;
 
-                          {/* Reading state — pills, hidden when editing */}
-                          <div className={`flex flex-col items-center gap-1 w-full ${activeEditCell === shift.id ? 'hidden' : 'flex'}`}>
-                            {remainingCount > 0 ? (
-                              <>
-                                <div className="px-2 py-0.5 rounded-md text-[11px] font-extrabold border flex items-center justify-center gap-0.5 bg-slate-50 border-slate-200 text-slate-600">
-                                  {isSaving ? (
-                                    <Loader2 className="h-3 w-3 animate-spin" />
-                                  ) : isSuccess ? (
-                                    <Check className="h-3 w-3 text-[#009643]" />
-                                  ) : (
-                                    <span>{remainingCount}</span>
+                            let bgClass = "bg-slate-50 border-slate-200 text-slate-600";
+                            let label = "";
+                            if (shift.genderRequirement === "MALE") {
+                              bgClass = "bg-blue-50 border-blue-200 text-blue-600";
+                              label = " Nam";
+                            } else if (shift.genderRequirement === "FEMALE") {
+                              bgClass = "bg-rose-50 border-rose-200 text-rose-600";
+                              label = " Nữ";
+                            }
+                            if (remainingCount === 0) {
+                              bgClass = "bg-[#EAF8F0] border-[#BDEBD0] text-[#009643]";
+                            }
+
+                            return (
+                              <div key={shift.id} className="group/cell w-full min-h-[30px] flex flex-col justify-center items-center relative">
+                                {/* Reading state — pills, hidden when editing */}
+                                <div className={`flex flex-col items-center gap-1 w-full ${activeEditCell === shift.id ? 'hidden' : 'flex'}`}>
+                                  <div className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold border flex items-center justify-center gap-0.5 ${bgClass}`}>
+                                    {isSaving ? (
+                                      <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                    ) : isSuccess ? (
+                                      <Check className="h-2.5 w-2.5 text-[#009643]" />
+                                    ) : (
+                                      <span>{remainingCount}{label}</span>
+                                    )}
+                                  </div>
+                                  {shift.reservedCount > 0 && (
+                                    <div className="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold border bg-amber-50 border-amber-200 text-amber-600 flex items-center gap-0.5">
+                                      <span>+{shift.reservedCount}</span>
+                                    </div>
+                                  )}
+
+                                  {/* Pencil Button on hover */}
+                                  <button
+                                    type="button"
+                                    onClick={() => setActiveEditCell(shift.id)}
+                                    className="hidden group-hover/cell:flex absolute top-0.5 right-0.5 h-5 w-5 bg-white border border-slate-200 rounded-md items-center justify-center text-slate-500 hover:text-[#00B14F] hover:border-[#00B14F] shadow-sm z-10 transition-colors"
+                                    title="Chỉnh sửa cần tuyển thêm"
+                                  >
+                                    <Pencil className="h-2.5 w-2.5" />
+                                  </button>
+                                </div>
+
+                                {/* Edit state — shown when activeEditCell matches */}
+                                <div className={`flex-col items-center gap-1 w-full ${activeEditCell === shift.id ? 'flex' : 'hidden'}`}>
+                                  <div className="flex items-center gap-0.5">
+                                    <button
+                                      type="button"
+                                      onMouseDown={(e) => { e.preventDefault(); onShiftChange(shift.id, "totalSlots", assignedCount + Math.max(0, remainingCount - 1)); }}
+                                      className="h-4 w-4 rounded border border-slate-200 bg-white text-slate-500 text-[10px] font-bold hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center leading-none"
+                                    >−</button>
+                                    <label
+                                      className={`w-8 h-5 rounded-md border transition-all flex items-center justify-center cursor-pointer ${bgClass}`}
+                                      title="Cần tuyển thêm"
+                                    >
+                                      <input
+                                        type="number"
+                                        autoFocus={activeEditCell === shift.id}
+                                        min={0}
+                                        value={remainingCount}
+                                        placeholder="0"
+                                        onChange={(e) => onShiftChange(shift.id, "totalSlots", assignedCount + Math.max(0, parseInt(e.target.value) || 0))}
+                                        onBlur={() => handleBlurSave(shift.id, shift)}
+                                        onKeyDown={(e) => handleKeyDownSave(e)}
+                                        disabled={isSaving}
+                                        className="p-0 w-full h-full bg-transparent text-center text-[10px] font-extrabold outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none select-all text-inherit placeholder:text-slate-400 placeholder:font-bold"
+                                      />
+                                    </label>
+                                    <button
+                                      type="button"
+                                      onMouseDown={(e) => { e.preventDefault(); onShiftChange(shift.id, "totalSlots", assignedCount + remainingCount + 1); }}
+                                      className="h-4 w-4 rounded border border-slate-200 bg-white text-slate-500 text-[10px] font-bold hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center leading-none"
+                                    >+</button>
+                                  </div>
+                                  {editState?.error && (
+                                    <p className="text-[7px] text-red-500 font-semibold leading-tight text-center px-1">{editState.error}</p>
                                   )}
                                 </div>
-                                {shift.reservedCount > 0 && (
-                                  <div className="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold border bg-amber-50 border-amber-200 text-amber-600 flex items-center gap-0.5">
-                                    <span>+{shift.reservedCount}</span>
-                                  </div>
-                                )}
-                              </>
-                            ) : (
-                              <div className="px-2 py-0.5 rounded-md text-[11px] font-extrabold border flex items-center justify-center gap-0.5 bg-[#EAF8F0] border-[#BDEBD0] text-[#009643]">
-                                {isSaving ? (
-                                  <Loader2 className="h-3 w-3 animate-spin" />
-                                ) : isSuccess ? (
-                                  <Check className="h-3 w-3 text-[#009643]" />
-                                ) : (
-                                  <span>0</span>
-                                )}
+
                               </div>
-                            )}
-
-                            {/* Pencil Button on hover */}
-                            <button
-                              type="button"
-                              onClick={() => setActiveEditCell(shift.id)}
-                              className="hidden group-hover/cell:flex absolute top-0.5 right-0.5 h-5 w-5 bg-white border border-slate-200 rounded-md items-center justify-center text-slate-500 hover:text-[#00B14F] hover:border-[#00B14F] shadow-sm z-10 transition-colors"
-                              title="Chỉnh sửa cần tuyển thêm"
-                            >
-                              <Pencil className="h-3 w-3" />
-                            </button>
-                          </div>
-
-                          {/* Edit state — shown when activeEditCell matches */}
-                          <div className={`flex-col items-center gap-1 w-full ${activeEditCell === shift.id ? 'flex' : 'hidden'}`}>
-                            {/* Cần tuyển */}
-                            <div className="flex items-center gap-0.5">
-                              <button
-                                type="button"
-                                onMouseDown={(e) => { e.preventDefault(); onShiftChange(shift.id, "totalSlots", assignedCount + Math.max(0, remainingCount - 1)); }}
-                                className="h-5 w-5 rounded border border-slate-200 bg-white text-slate-500 text-xs font-bold hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center leading-none"
-                              >−</button>
-                              <label
-                                className={`w-8 h-6 rounded-md border transition-all flex items-center justify-center cursor-pointer ${
-                                  remainingCount > 0
-                                    ? "bg-[#EAF8F0] border-[#BDEBD0] text-[#009643]"
-                                    : "bg-white/30 border-transparent hover:bg-white hover:border-slate-300 text-slate-400"
-                                }`}
-                                title="Cần tuyển thêm"
-                              >
-                                <input
-                                  type="number"
-                                  autoFocus={activeEditCell === shift.id}
-                                  min={0}
-                                  value={remainingCount}
-                                  placeholder="0"
-                                  onChange={(e) => onShiftChange(shift.id, "totalSlots", assignedCount + Math.max(0, parseInt(e.target.value) || 0))}
-                                  onBlur={() => handleBlurSave(shift.id, shift)}
-                                  onKeyDown={(e) => handleKeyDownSave(e, shift.id, shift)}
-                                  disabled={isSaving}
-                                  className="p-0 w-full h-full bg-transparent text-center text-xs font-extrabold outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none select-all text-inherit placeholder:text-slate-400 placeholder:font-extrabold"
-                                />
-                              </label>
-                              <button
-                                type="button"
-                                onMouseDown={(e) => { e.preventDefault(); onShiftChange(shift.id, "totalSlots", assignedCount + remainingCount + 1); }}
-                                className="h-5 w-5 rounded border border-slate-200 bg-white text-slate-500 text-xs font-bold hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center leading-none"
-                              >+</button>
-                            </div>
-
-                            {editState?.error && (
-                              <p className="text-[8px] text-red-500 font-semibold leading-tight text-center px-1">{editState.error}</p>
-                            )}
-                          </div>
-
+                            );
+                          })}
                         </div>
                       </td>
                     );
@@ -707,7 +710,7 @@ export function EmployerJobPostingManagePage() {
 
   if (loading) {
     return (
-      <div className="min-h-dvh bg-slate-50/50 text-slate-950 flex">
+      <div className="min-h-dvh ws-workspace text-slate-950 flex">
         <EmployerSidebar />
         <main className="flex-1 flex items-center justify-center">
           <Loader2 className="h-8 w-8 animate-spin text-[#00B14F]" />
@@ -718,7 +721,7 @@ export function EmployerJobPostingManagePage() {
 
   if (error || !detail) {
     return (
-      <div className="min-h-dvh bg-slate-50/50 text-slate-950 flex">
+      <div className="min-h-dvh ws-workspace text-slate-950 flex">
         <EmployerSidebar />
         <main className="flex-1 p-6">
           <div className="mx-auto max-w-[800px] rounded-lg border border-red-200 bg-white p-6 text-center shadow-sm">
@@ -727,7 +730,7 @@ export function EmployerJobPostingManagePage() {
             <p className="mt-2 text-sm text-slate-600">{error || "Không tìm thấy dữ liệu bài đăng."}</p>
             <button
               onClick={() => navigate("/employer/job-postings")}
-              className="mt-4 inline-flex h-10 items-center justify-center rounded-md bg-[#00B14F] px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#009643]"
+              className="mt-4 inline-flex h-10 items-center justify-center rounded-md bg-action px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-action-hover"
             >
               Quay lại danh sách
             </button>
@@ -738,12 +741,12 @@ export function EmployerJobPostingManagePage() {
   }
 
   return (
-    <div className="min-h-dvh bg-slate-50/50 text-slate-950">
+    <div className="min-h-dvh ws-workspace text-slate-950">
       <div className="flex">
         <EmployerSidebar />
 
         <main className="min-w-0 flex-1">
-          <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+          <header className="sticky top-0 z-20 ws-workspace-header">
             <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-6">
               <div className="flex items-center gap-4">
                 <Link
@@ -776,7 +779,7 @@ export function EmployerJobPostingManagePage() {
                     }
                     alert("Lưu toàn bộ thay đổi thành công!");
                   }}
-                  className="inline-flex h-9 items-center gap-2 rounded-md bg-[#00B14F] px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#009643]"
+                  className="inline-flex h-9 items-center gap-2 rounded-md bg-action px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-action-hover"
                 >
                   <Check size={16} />
                   Lưu toàn bộ
@@ -870,7 +873,7 @@ export function EmployerJobPostingManagePage() {
                   </div>
                 </div>
                 <div className="mt-3 h-1.5 w-full rounded-full bg-slate-100">
-                  <div className="h-1.5 rounded-full bg-[#00B14F]" style={{ width: `${fillRate}%` }} />
+                  <div className="h-1.5 rounded-full bg-action" style={{ width: `${fillRate}%` }} />
                 </div>
               </div>
             </section>

@@ -11,10 +11,10 @@ interface AdminLayoutProps {
 
 export function AdminLayout({ title, subtitle, action, children }: AdminLayoutProps) {
   return (
-    <div className="min-h-dvh bg-[#f8f9fa] flex">
+    <div className="min-h-dvh ws-workspace flex">
       <AdminSidebar />
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-10 border-b border-neutral-200/80 bg-[#f8f9fa]/90 backdrop-blur px-6 py-5 lg:px-8">
+        <header className="sticky top-0 z-10 ws-workspace-header px-6 py-5 lg:px-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="text-xs font-bold uppercase tracking-widest text-neutral-400">

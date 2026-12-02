@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { objectIdSchema } from "../../common/schemas/objectId.schema.js";
+import { idSchema } from "../../shared/schemas/id.schema.js";
 import {
   ChatMessageType,
   ConversationContextType,
   ConversationType,
-} from "./chat.model.js";
+} from "./chat.types.js";
 
 export const createConversationSchema = z.object({
   body: z.object({
@@ -30,26 +30,27 @@ export const createConversationSchema = z.object({
         ConversationContextType.SYSTEM,
       ])
       .optional(),
-    contextId: objectIdSchema.optional(),
-    participantUserIds: z.array(objectIdSchema).default([]),
+    contextId: idSchema.optional(),
+    participantUserIds: z.array(idSchema).default([]),
     initialMessage: z
       .string()
       .trim()
       .min(1, "Tin nhắn không được để trống")
       .max(2000, "Tin nhắn tối đa 2000 ký tự")
       .optional(),
+    shiftIds: z.array(z.string()).optional(),
   }),
 });
 
 export const conversationIdParamSchema = z.object({
   params: z.object({
-    conversationId: objectIdSchema,
+    conversationId: idSchema,
   }),
 });
 
 export const listMessagesSchema = z.object({
   params: z.object({
-    conversationId: objectIdSchema,
+    conversationId: idSchema,
   }),
   query: z.object({
     page: z.coerce.number().int().min(1).default(1),
@@ -59,7 +60,7 @@ export const listMessagesSchema = z.object({
 
 export const sendMessageSchema = z.object({
   params: z.object({
-    conversationId: objectIdSchema,
+    conversationId: idSchema,
   }),
   body: z.object({
     content: z
@@ -79,7 +80,28 @@ export const sendMessageSchema = z.object({
   }),
 });
 
+export const messageActionSchema = z.object({
+  params: z.object({
+    messageId: idSchema,
+  }),
+  body: z.object({
+    action: z.enum(["SHORTLIST", "ACCEPT", "REJECT", "CANCEL"]),
+  }),
+});
+
+export const updateApplicationShiftsSchema = z.object({
+  params: z.object({
+    messageId: idSchema,
+  }),
+  body: z.object({
+    shiftIds: z.array(idSchema).min(1, "Bạn cần chọn ít nhất một ca làm việc"),
+  }),
+});
+
 export type CreateConversationInput = z.infer<
   typeof createConversationSchema
 >["body"];
 export type SendMessageInput = z.infer<typeof sendMessageSchema>["body"];
+export type UpdateApplicationShiftsInput = z.infer<
+  typeof updateApplicationShiftsSchema
+>["body"];

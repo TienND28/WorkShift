@@ -2,17 +2,36 @@ import { Router } from "express";
 
 import {
   googleAuthSchema,
+  registerSchema,
+  passwordLoginSchema,
+  logoutSchema,
   refreshTokenSchema,
   selectProfileTypeSchema,
 } from "./auth.schema.js";
 
-import { ValidationPipe } from "../../common/pipes/validation.pipe.js";
-import { authenticate } from "../../middleware/auth.js";
-import { authRateLimiter, emailAuthRateLimiter } from "../../middleware/rateLimit.js";
+import { ValidationPipe } from "../../shared/validation/validation.pipe.js";
+import { authenticate } from "../../shared/http/middleware/auth.js";
+import {
+  authRateLimiter,
+  emailAuthRateLimiter,
+} from "../../shared/http/middleware/rateLimit.js";
 import { AuthController } from "./auth.controller.js";
 
 /** /api/auth — xác thực & onboarding vai trò */
 const router = Router();
+
+router.post(
+  "/register",
+  emailAuthRateLimiter,
+  ValidationPipe(registerSchema),
+  AuthController.register,
+);
+router.post(
+  "/login",
+  authRateLimiter,
+  ValidationPipe(passwordLoginSchema),
+  AuthController.passwordLogin,
+);
 
 // Đăng nhập Google OAuth (idToken từ client)
 router.post(
@@ -41,6 +60,11 @@ router.post(
 );
 
 // Thu hồi phiên đăng nhập (logout)
-router.post("/logout", authenticate, AuthController.logout);
+router.post(
+  "/logout",
+  authenticate,
+  ValidationPipe(logoutSchema),
+  AuthController.logout,
+);
 
 export default router;

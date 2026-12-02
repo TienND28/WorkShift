@@ -1,0 +1,823 @@
+// Nguồn schema quan hệ của WorkShift. Thay đổi qua migration, không dùng db push trên production.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  ANY
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
+  DELETED
+}
+
+enum ProfileType {
+  WORKER
+  EMPLOYER
+}
+
+enum MemberRole {
+  OWNER
+  ADMIN
+  RECRUITER
+  STAFF
+}
+
+enum MemberStatus {
+  PENDING
+  ACTIVE
+  REMOVED
+}
+
+enum VerificationStatus {
+  NONE
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum PostingStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+
+enum SlotStatus {
+  AVAILABLE
+  RESERVED
+  ASSIGNED
+  COMPLETED
+  CANCELLED
+}
+
+enum ApplicationStatus {
+  PENDING
+  SHORTLISTED
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+  EXPIRED
+}
+
+enum ConversationType {
+  DIRECT
+  GROUP
+  SUPPORT
+  APPLICATION
+}
+
+enum MessageType {
+  TEXT
+  JOB_SHARE
+  APPLICATION_SHARE
+  SYSTEM
+}
+
+model User {
+  id                              String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt                       DateTime                  @default(now()) @db.Timestamptz(3)
+  updatedAt                       DateTime                  @default(now()) @updatedAt @db.Timestamptz(3)
+  username                        String                    @unique @db.VarChar(30)
+  email                           String                    @unique @db.VarChar(254)
+  fullName                        String                    @db.VarChar(120)
+  phone                           String?                   @unique @db.VarChar(30)
+  passwordHash                    String?
+  avatarUrl                       String?
+  dateOfBirth                     DateTime?                 @db.Date
+  gender                          Gender?
+  status                          UserStatus                @default(ACTIVE)
+  isSystemAdmin                   Boolean                   @default(false)
+  lastLoginAt                     DateTime?                 @db.Timestamptz(3)
+  authProviders                   UserAuthProvider[]        @relation("UserAuthProvider_user")
+  sessions                        UserSession[]             @relation("UserSession_user")
+  profiles                        UserProfile[]             @relation("UserProfile_user")
+  emailVerifications              EmailVerification[]       @relation("EmailVerification_user")
+  owner_organizations             Organization[]            @relation("Organization_owner")
+  user_members                    OrganizationMember[]      @relation("OrganizationMember_user")
+  inviter_members                 OrganizationMember[]      @relation("OrganizationMember_inviter")
+  poster_postings                 JobPosting[]              @relation("JobPosting_poster")
+  worker_slots                    JobShiftSlot[]            @relation("JobShiftSlot_worker")
+  assigner_slots                  JobShiftSlot[]            @relation("JobShiftSlot_assigner")
+  worker_applications             Application[]             @relation("Application_worker")
+  actor_events                    ApplicationEvent[]        @relation("ApplicationEvent_actor")
+  creator_conversations           Conversation[]            @relation("Conversation_creator")
+  lastMessageSender_conversations Conversation[]            @relation("Conversation_lastMessageSender")
+  user_participants               ConversationParticipant[] @relation("ConversationParticipant_user")
+  sender_messages                 ChatMessage[]             @relation("ChatMessage_sender")
+  worker_workerRelationships      WorkerRelationship[]      @relation("WorkerRelationship_worker")
+  creator_workerRelationships     WorkerRelationship[]      @relation("WorkerRelationship_creator")
+
+  @@map("user")
+}
+
+model UserAuthProvider {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  userId         String   @db.Uuid
+  provider       String   @db.VarChar(30)
+  providerUserId String   @db.VarChar(255)
+  providerEmail  String?  @db.VarChar(254)
+  user           User     @relation("UserAuthProvider_user", fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+  @@map("user_auth_provider")
+}
+
+model UserSession {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  userId           String   @db.Uuid
+  refreshTokenHash String   @unique @db.Char(64)
+  ipAddress        String?  @db.VarChar(100)
+  userAgent        String?
+  expiredAt        DateTime @db.Timestamptz(3)
+  user             User     @relation("UserSession_user", fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([userId])
+  @@index([expiredAt])
+  @@map("user_session")
+}
+
+model UserProfile {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt       DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
+  userId          String           @db.Uuid
+  type            ProfileType
+  user            User             @relation("UserProfile_user", fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  workerProfile   WorkerProfile?   @relation("WorkerProfile_profile")
+  employerProfile EmployerProfile? @relation("EmployerProfile_profile")
+
+  @@unique([userId, type])
+  @@unique([id, type])
+  @@index([userId])
+  @@map("user_profile")
+}
+
+model WorkerProfile {
+  id                  String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt           DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime             @default(now()) @updatedAt @db.Timestamptz(3)
+  profileId           String               @unique @db.Uuid
+  bio                 String?
+  expectedSalary      Decimal?             @db.Decimal(14, 2)
+  experienceYears     Int                  @default(0)
+  ratingAvg           Decimal              @default(0) @db.Decimal(3, 2)
+  completedShifts     Int                  @default(0)
+  noShowCount         Int                  @default(0)
+  profile             UserProfile          @relation("WorkerProfile_profile", fields: [profileId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  preferredIndustries WorkerIndustry[]     @relation("WorkerIndustry_workerProfile")
+  preferredPositions  WorkerPosition[]     @relation("WorkerPosition_workerProfile")
+  preferredDistricts  WorkerDistrict[]     @relation("WorkerDistrict_workerProfile")
+  availabilities      WorkerAvailability[] @relation("WorkerAvailability_workerProfile")
+
+  @@map("worker_profile")
+}
+
+model EmployerProfile {
+  id                     String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt              DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime      @default(now()) @updatedAt @db.Timestamptz(3)
+  profileId              String        @unique @db.Uuid
+  businessName           String?       @db.VarChar(200)
+  organizationType       String?       @db.Uuid
+  taxCode                String?       @db.VarChar(20)
+  recruiterName          String?       @db.VarChar(120)
+  recruiterTitle         String?       @db.VarChar(30)
+  recruiterTitleOther    String?       @db.VarChar(80)
+  address                String?       @db.VarChar(500)
+  provinceId             String?       @db.Uuid
+  districtId             String?       @db.Uuid
+  wardId                 String?       @db.Uuid
+  latitude               Decimal?      @db.Decimal(10, 7)
+  longitude              Decimal?      @db.Decimal(10, 7)
+  contactPhone           String?       @db.VarChar(30)
+  contactEmail           String?       @db.VarChar(254)
+  contactEmailVerified   Boolean       @default(false)
+  contactEmailVerifiedAt DateTime?     @db.Timestamptz(3)
+  logo                   String?
+  defaultOrganizationId  String?       @db.Uuid
+  setupCompletedAt       DateTime?     @db.Timestamptz(3)
+  profile                UserProfile   @relation("EmployerProfile_profile", fields: [profileId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  industry               Industry?     @relation("EmployerProfile_industry", fields: [organizationType], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  province               Province?     @relation("EmployerProfile_province", fields: [provinceId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  district               District?     @relation("EmployerProfile_district", fields: [districtId, provinceId], references: [id, provinceId], onDelete: NoAction, onUpdate: NoAction, map: "employer_district_parent")
+  ward                   Ward?         @relation("EmployerProfile_ward", fields: [wardId, districtId], references: [id, districtId], onDelete: NoAction, onUpdate: NoAction, map: "employer_ward_parent")
+  defaultOrganization    Organization? @relation("EmployerProfile_defaultOrganization", fields: [defaultOrganizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([defaultOrganizationId])
+  @@index([districtId])
+  @@index([organizationType])
+  @@index([provinceId])
+  @@index([wardId])
+  @@map("employer_profile")
+}
+
+model EmailVerification {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  userId    String   @db.Uuid
+  email     String   @db.VarChar(254)
+  otpHash   String   @db.Char(64)
+  purpose   String   @db.VarChar(50)
+  attempts  Int      @default(0)
+  expiresAt DateTime @db.Timestamptz(3)
+  user      User     @relation("EmailVerification_user", fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([userId, purpose, email])
+  @@index([expiresAt])
+  @@index([userId])
+  @@map("email_verification")
+}
+
+model Province {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
+  code            String            @unique @db.VarChar(20)
+  name            String            @db.VarChar(150)
+  employerProfile EmployerProfile[] @relation("EmployerProfile_province")
+  districts       District[]        @relation("District_province")
+  organizations   Organization[]    @relation("Organization_province")
+  postings        JobPosting[]      @relation("JobPosting_province")
+
+  @@map("province")
+}
+
+model District {
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt          DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
+  provinceId         String            @db.Uuid
+  code               String            @unique @db.VarChar(20)
+  name               String            @db.VarChar(150)
+  employerProfile    EmployerProfile[] @relation("EmployerProfile_district")
+  province           Province          @relation("District_province", fields: [provinceId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  wards              Ward[]            @relation("Ward_district")
+  preferredDistricts WorkerDistrict[]  @relation("WorkerDistrict_district")
+  organizations      Organization[]    @relation("Organization_district")
+  postings           JobPosting[]      @relation("JobPosting_district")
+
+  @@unique([id, provinceId])
+  @@index([provinceId])
+  @@map("district")
+}
+
+model Ward {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
+  districtId      String            @db.Uuid
+  code            String            @unique @db.VarChar(20)
+  name            String            @db.VarChar(150)
+  employerProfile EmployerProfile[] @relation("EmployerProfile_ward")
+  district        District          @relation("Ward_district", fields: [districtId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  organizations   Organization[]    @relation("Organization_ward")
+  postings        JobPosting[]      @relation("JobPosting_ward")
+
+  @@unique([id, districtId])
+  @@index([districtId])
+  @@map("ward")
+}
+
+model Industry {
+  id                  String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt           DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
+  code                String            @unique @db.VarChar(50)
+  name                String            @db.VarChar(150)
+  isActive            Boolean           @default(true)
+  isDeleted           Boolean           @default(false)
+  employerProfile     EmployerProfile[] @relation("EmployerProfile_industry")
+  positions           Position[]        @relation("Position_industry")
+  preferredIndustries WorkerIndustry[]  @relation("WorkerIndustry_industry")
+  organizations       Organization[]    @relation("Organization_industry")
+
+  @@map("industry")
+}
+
+model Position {
+  id                 String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt          DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime               @default(now()) @updatedAt @db.Timestamptz(3)
+  industryId         String                 @db.Uuid
+  code               String                 @unique @db.VarChar(60)
+  name               String                 @db.VarChar(150)
+  isActive           Boolean                @default(true)
+  industry           Industry               @relation("Position_industry", fields: [industryId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  preferredPositions WorkerPosition[]       @relation("WorkerPosition_position")
+  customPositions    OrganizationPosition[] @relation("OrganizationPosition_catalogPosition")
+  jobs               Job[]                  @relation("Job_position")
+
+  @@index([industryId, isActive])
+  @@index([industryId])
+  @@map("position")
+}
+
+model WorkerIndustry {
+  workerProfileId String        @db.Uuid
+  industryId      String        @db.Uuid
+  workerProfile   WorkerProfile @relation("WorkerIndustry_workerProfile", fields: [workerProfileId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  industry        Industry      @relation("WorkerIndustry_industry", fields: [industryId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@id([workerProfileId, industryId])
+  @@index([industryId])
+  @@index([workerProfileId])
+  @@map("worker_industry")
+}
+
+model WorkerPosition {
+  workerProfileId String        @db.Uuid
+  positionId      String        @db.Uuid
+  workerProfile   WorkerProfile @relation("WorkerPosition_workerProfile", fields: [workerProfileId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  position        Position      @relation("WorkerPosition_position", fields: [positionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@id([workerProfileId, positionId])
+  @@index([positionId])
+  @@index([workerProfileId])
+  @@map("worker_position")
+}
+
+model WorkerDistrict {
+  workerProfileId String        @db.Uuid
+  districtId      String        @db.Uuid
+  workerProfile   WorkerProfile @relation("WorkerDistrict_workerProfile", fields: [workerProfileId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  district        District      @relation("WorkerDistrict_district", fields: [districtId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@id([workerProfileId, districtId])
+  @@index([districtId])
+  @@index([workerProfileId])
+  @@map("worker_district")
+}
+
+model WorkerAvailability {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime      @default(now()) @updatedAt @db.Timestamptz(3)
+  workerProfileId String        @db.Uuid
+  weekday         Int
+  startTime       String        @db.VarChar(5)
+  endTime         String        @db.VarChar(5)
+  workerProfile   WorkerProfile @relation("WorkerAvailability_workerProfile", fields: [workerProfileId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([workerProfileId, weekday, startTime, endTime])
+  @@index([workerProfileId])
+  @@map("worker_availability")
+}
+
+model Organization {
+  id                    String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt             DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime                 @default(now()) @updatedAt @db.Timestamptz(3)
+  ownerId               String                   @db.Uuid
+  name                  String                   @db.VarChar(200)
+  slug                  String                   @unique @db.VarChar(240)
+  description           String?
+  logo                  String?
+  coverImage            String?
+  organizationType      String                   @db.Uuid
+  address               String                   @db.VarChar(500)
+  provinceId            String                   @db.Uuid
+  districtId            String                   @db.Uuid
+  wardId                String                   @db.Uuid
+  latitude              Decimal?                 @db.Decimal(10, 7)
+  longitude             Decimal?                 @db.Decimal(10, 7)
+  contactPhone          String                   @db.VarChar(30)
+  email                 String                   @db.VarChar(254)
+  website               String?
+  taxCode               String?                  @db.VarChar(20)
+  verificationStatus    VerificationStatus       @default(NONE)
+  verificationLevel     Int                      @default(0)
+  reviewNote            String?
+  isActive              Boolean                  @default(true)
+  isDeleted             Boolean                  @default(false)
+  employerProfile       EmployerProfile[]        @relation("EmployerProfile_defaultOrganization")
+  owner                 User                     @relation("Organization_owner", fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  province              Province                 @relation("Organization_province", fields: [provinceId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  district              District                 @relation("Organization_district", fields: [districtId, provinceId], references: [id, provinceId], onDelete: NoAction, onUpdate: NoAction, map: "organization_district_parent")
+  ward                  Ward                     @relation("Organization_ward", fields: [wardId, districtId], references: [id, districtId], onDelete: NoAction, onUpdate: NoAction, map: "organization_ward_parent")
+  industry              Industry                 @relation("Organization_industry", fields: [organizationType], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  socialLinks           OrganizationSocialLink[] @relation("OrganizationSocialLink_organization")
+  verificationDocuments OrganizationDocument[]   @relation("OrganizationDocument_organization")
+  members               OrganizationMember[]     @relation("OrganizationMember_organization")
+  customPositions       OrganizationPosition[]   @relation("OrganizationPosition_organization")
+  postings              JobPosting[]             @relation("JobPosting_organization")
+  conversations         Conversation[]           @relation("Conversation_organization")
+  workerRelationships   WorkerRelationship[]     @relation("WorkerRelationship_organization")
+
+  @@index([ownerId])
+  @@index([organizationType, isActive])
+  @@index([districtId])
+  @@index([organizationType])
+  @@index([provinceId])
+  @@index([wardId])
+  @@map("organization")
+}
+
+model OrganizationSocialLink {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
+  organizationId String       @db.Uuid
+  platform       String       @db.VarChar(30)
+  url            String
+  organization   Organization @relation("OrganizationSocialLink_organization", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([organizationId, platform])
+  @@index([organizationId])
+  @@map("organization_social_link")
+}
+
+model OrganizationDocument {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
+  organizationId String       @db.Uuid
+  type           String       @db.VarChar(30)
+  url            String
+  uploadedAt     DateTime     @default(now()) @db.Timestamptz(3)
+  organization   Organization @relation("OrganizationDocument_organization", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([organizationId])
+  @@map("organization_document")
+}
+
+model OrganizationMember {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
+  organizationId String       @db.Uuid
+  userId         String?      @db.Uuid
+  inviteEmail    String       @db.VarChar(254)
+  role           MemberRole
+  status         MemberStatus @default(ACTIVE)
+  invitedBy      String       @db.Uuid
+  invitedAt      DateTime     @default(now()) @db.Timestamptz(3)
+  joinedAt       DateTime?    @db.Timestamptz(3)
+  organization   Organization @relation("OrganizationMember_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  user           User?        @relation("OrganizationMember_user", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  inviter        User         @relation("OrganizationMember_inviter", fields: [invitedBy], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([organizationId, userId])
+  @@unique([organizationId, inviteEmail])
+  @@index([userId, status])
+  @@index([invitedBy])
+  @@index([organizationId])
+  @@index([userId])
+  @@map("organization_member")
+}
+
+model OrganizationPosition {
+  id                String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt         DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
+  organizationId    String       @db.Uuid
+  catalogPositionId String       @db.Uuid
+  name              String       @db.VarChar(150)
+  isActive          Boolean      @default(true)
+  organization      Organization @relation("OrganizationPosition_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  catalogPosition   Position     @relation("OrganizationPosition_catalogPosition", fields: [catalogPositionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  jobs              Job[]        @relation("Job_organizationPosition")
+
+  @@unique([organizationId, name])
+  @@unique([id, organizationId])
+  @@index([catalogPositionId])
+  @@index([organizationId])
+  @@map("organization_position")
+}
+
+model JobPosting {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt      DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
+  organizationId String         @db.Uuid
+  posterId       String         @db.Uuid
+  title          String         @db.VarChar(200)
+  description    String?
+  address        String?        @db.VarChar(500)
+  provinceId     String?        @db.Uuid
+  districtId     String?        @db.Uuid
+  wardId         String?        @db.Uuid
+  requirements   String?
+  benefits       String?
+  deadline       DateTime?      @db.Timestamptz(3)
+  publishedAt    DateTime?      @db.Timestamptz(3)
+  closedAt       DateTime?      @db.Timestamptz(3)
+  deletedAt      DateTime?      @db.Timestamptz(3)
+  status         PostingStatus  @default(DRAFT)
+  viewCount      Int            @default(0)
+  organization   Organization   @relation("JobPosting_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  poster         User           @relation("JobPosting_poster", fields: [posterId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  province       Province?      @relation("JobPosting_province", fields: [provinceId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  district       District?      @relation("JobPosting_district", fields: [districtId, provinceId], references: [id, provinceId], onDelete: NoAction, onUpdate: NoAction, map: "posting_district_parent")
+  ward           Ward?          @relation("JobPosting_ward", fields: [wardId, districtId], references: [id, districtId], onDelete: NoAction, onUpdate: NoAction, map: "posting_ward_parent")
+  jobs           Job[]          @relation("Job_jobPosting")
+  applications   Application[]  @relation("Application_jobPosting")
+  conversations  Conversation[] @relation("Conversation_jobPosting")
+
+  @@unique([id, organizationId])
+  @@index([organizationId, status, updatedAt(sort: Desc)])
+  @@index([status, publishedAt(sort: Desc)])
+  @@index([provinceId, districtId])
+  @@index([districtId])
+  @@index([organizationId])
+  @@index([posterId])
+  @@index([provinceId])
+  @@index([wardId])
+  @@map("job_posting")
+}
+
+model Job {
+  id                     String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt              DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime              @default(now()) @updatedAt @db.Timestamptz(3)
+  jobPostingId           String                @db.Uuid
+  positionId             String                @db.Uuid
+  organizationPositionId String?               @db.Uuid
+  title                  String                @db.VarChar(120)
+  description            String?
+  sortOrder              Int                   @default(0)
+  isActive               Boolean               @default(true)
+  jobPosting             JobPosting            @relation("Job_jobPosting", fields: [jobPostingId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  position               Position              @relation("Job_position", fields: [positionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  organizationPosition   OrganizationPosition? @relation("Job_organizationPosition", fields: [organizationPositionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  templates              JobShiftTemplate[]    @relation("JobShiftTemplate_job")
+  shiftDates             JobShiftDate[]        @relation("JobShiftDate_job")
+
+  @@unique([id, jobPostingId])
+  @@index([jobPostingId, isActive, sortOrder])
+  @@index([positionId])
+  @@index([organizationPositionId])
+  @@index([jobPostingId])
+  @@map("job")
+}
+
+model JobShiftTemplate {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt         DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
+  jobId             String            @db.Uuid
+  name              String?           @db.VarChar(100)
+  startTime         String            @db.VarChar(5)
+  endTime           String            @db.VarChar(5)
+  salary            Decimal           @db.Decimal(14, 2)
+  slotsPerShift     Int               @default(1)
+  genderRequirement Gender            @default(ANY)
+  effectiveFrom     DateTime          @db.Date
+  effectiveTo       DateTime          @db.Date
+  isActive          Boolean           @default(true)
+  job               Job               @relation("JobShiftTemplate_job", fields: [jobId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  weekdays          TemplateWeekday[] @relation("TemplateWeekday_template")
+  shiftDates        JobShiftDate[]    @relation("JobShiftDate_jobShiftTemplate")
+
+  @@unique([id, jobId])
+  @@index([jobId, isActive])
+  @@index([jobId])
+  @@map("job_shift_template")
+}
+
+model TemplateWeekday {
+  templateId String           @db.Uuid
+  weekday    Int
+  template   JobShiftTemplate @relation("TemplateWeekday_template", fields: [templateId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([templateId, weekday])
+  @@index([templateId])
+  @@map("template_weekday")
+}
+
+model JobShiftDate {
+  id                    String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt             DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime           @default(now()) @updatedAt @db.Timestamptz(3)
+  jobId                 String             @db.Uuid
+  jobShiftTemplateId    String?            @db.Uuid
+  date                  DateTime           @db.Date
+  startTime             String             @db.VarChar(5)
+  endTime               String             @db.VarChar(5)
+  startsAt              DateTime           @db.Timestamptz(3)
+  endsAt                DateTime           @db.Timestamptz(3)
+  totalSlots            Int
+  initialRequestedSlots Int
+  salary                Decimal            @db.Decimal(14, 2)
+  genderRequirement     Gender             @default(ANY)
+  isOpen                Boolean            @default(true)
+  job                   Job                @relation("JobShiftDate_job", fields: [jobId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  jobShiftTemplate      JobShiftTemplate?  @relation("JobShiftDate_jobShiftTemplate", fields: [jobShiftTemplateId, jobId], references: [id, jobId], onDelete: NoAction, onUpdate: NoAction, map: "shift_template_job")
+  slots                 JobShiftSlot[]     @relation("JobShiftSlot_shiftDate")
+  selectedShifts        ApplicationShift[] @relation("ApplicationShift_shiftDate")
+
+  @@unique([id, jobId])
+  @@unique([jobShiftTemplateId, date])
+  @@index([jobId, date])
+  @@index([isOpen, startsAt])
+  @@index([jobId])
+  @@index([jobShiftTemplateId])
+  @@map("job_shift_date")
+}
+
+model JobShiftSlot {
+  agreedSalary  Decimal?     @db.Decimal(14, 2)
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt     DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
+  shiftDateId   String       @db.Uuid
+  slotNumber    Int
+  status        SlotStatus   @default(AVAILABLE)
+  workerId      String?      @db.Uuid
+  assignedBy    String?      @db.Uuid
+  applicationId String?      @db.Uuid
+  assignedAt    DateTime?    @db.Timestamptz(3)
+  version       Int          @default(0)
+  shiftDate     JobShiftDate @relation("JobShiftSlot_shiftDate", fields: [shiftDateId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  worker        User?        @relation("JobShiftSlot_worker", fields: [workerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  assigner      User?        @relation("JobShiftSlot_assigner", fields: [assignedBy], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application   Application? @relation("JobShiftSlot_application", fields: [applicationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([shiftDateId, slotNumber])
+  @@index([shiftDateId, status])
+  @@index([workerId, status])
+  @@index([applicationId])
+  @@index([assignedBy])
+  @@index([shiftDateId])
+  @@index([workerId])
+  @@map("job_shift_slot")
+}
+
+model Application {
+  id             String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt      DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime           @default(now()) @updatedAt @db.Timestamptz(3)
+  jobPostingId   String             @db.Uuid
+  workerId       String             @db.Uuid
+  status         ApplicationStatus  @default(PENDING)
+  appliedAt      DateTime           @default(now()) @db.Timestamptz(3)
+  decidedAt      DateTime?          @db.Timestamptz(3)
+  expiredAt      DateTime?          @db.Timestamptz(3)
+  withdrawnAt    DateTime?          @db.Timestamptz(3)
+  decisionReason String?            @db.VarChar(500)
+  version        Int                @default(0)
+  slots          JobShiftSlot[]     @relation("JobShiftSlot_application")
+  jobPosting     JobPosting         @relation("Application_jobPosting", fields: [jobPostingId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  worker         User               @relation("Application_worker", fields: [workerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  selectedShifts ApplicationShift[] @relation("ApplicationShift_application")
+  events         ApplicationEvent[] @relation("ApplicationEvent_application")
+  messages       ChatMessage?       @relation("ChatMessage_application")
+
+  @@index([workerId, status, appliedAt(sort: Desc)])
+  @@index([jobPostingId, status])
+  @@index([jobPostingId])
+  @@index([workerId])
+  @@map("application")
+}
+
+model ApplicationShift {
+  applicationId String       @db.Uuid
+  shiftDateId   String       @db.Uuid
+  application   Application  @relation("ApplicationShift_application", fields: [applicationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  shiftDate     JobShiftDate @relation("ApplicationShift_shiftDate", fields: [shiftDateId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@id([applicationId, shiftDateId])
+  @@index([shiftDateId])
+  @@index([applicationId])
+  @@map("application_shift")
+}
+
+model ApplicationEvent {
+  applicationVersion Int                @default(0)
+  details            Json?
+  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt          DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime           @default(now()) @updatedAt @db.Timestamptz(3)
+  applicationId      String             @db.Uuid
+  type               String             @db.VarChar(40)
+  fromStatus         ApplicationStatus?
+  toStatus           ApplicationStatus
+  actorId            String?            @db.Uuid
+  reason             String?            @db.VarChar(500)
+  occurredAt         DateTime           @default(now()) @db.Timestamptz(3)
+  application        Application        @relation("ApplicationEvent_application", fields: [applicationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  actor              User?              @relation("ApplicationEvent_actor", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([applicationId, applicationVersion], map: "application_event_applicationid_applicationversion_key")
+  @@index([applicationId, occurredAt])
+  @@index([actorId])
+  @@index([applicationId])
+  @@map("application_event")
+}
+
+model Conversation {
+  id                  String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt           DateTime                  @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime                  @default(now()) @updatedAt @db.Timestamptz(3)
+  title               String?                   @db.VarChar(160)
+  type                ConversationType          @default(DIRECT)
+  jobPostingId        String?                   @db.Uuid
+  organizationId      String?                   @db.Uuid
+  createdBy           String                    @db.Uuid
+  dedupeKey           String?                   @unique @db.VarChar(64)
+  status              String                    @default("ACTIVE") @db.VarChar(20)
+  lastMessage         String?                   @db.VarChar(2000)
+  lastMessageAt       DateTime?                 @db.Timestamptz(3)
+  lastMessageSenderId String?                   @db.Uuid
+  jobPosting          JobPosting?               @relation("Conversation_jobPosting", fields: [jobPostingId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  organization        Organization?             @relation("Conversation_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  creator             User                      @relation("Conversation_creator", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  lastMessageSender   User?                     @relation("Conversation_lastMessageSender", fields: [lastMessageSenderId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  participants        ConversationParticipant[] @relation("ConversationParticipant_conversation")
+  messages            ChatMessage[]             @relation("ChatMessage_conversation")
+
+  @@index([lastMessageAt(sort: Desc)])
+  @@index([jobPostingId])
+  @@index([createdBy])
+  @@index([lastMessageSenderId])
+  @@index([organizationId])
+  @@map("conversation")
+}
+
+model ConversationParticipant {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
+  conversationId String       @db.Uuid
+  userId         String       @db.Uuid
+  role           String       @default("MEMBER") @db.VarChar(20)
+  unreadCount    Int          @default(0)
+  lastReadAt     DateTime?    @db.Timestamptz(3)
+  joinedAt       DateTime     @default(now()) @db.Timestamptz(3)
+  leftAt         DateTime?    @db.Timestamptz(3)
+  conversation   Conversation @relation("ConversationParticipant_conversation", fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  user           User         @relation("ConversationParticipant_user", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId, leftAt, updatedAt(sort: Desc)])
+  @@index([conversationId])
+  @@index([userId])
+  @@map("conversation_participant")
+}
+
+model ChatMessage {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
+  conversationId String       @db.Uuid
+  senderId       String?      @db.Uuid
+  applicationId  String?      @unique @db.Uuid
+  content        String       @db.VarChar(2000)
+  type           MessageType  @default(TEXT)
+  metadata       Json?
+  conversation   Conversation @relation("ChatMessage_conversation", fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  sender         User?        @relation("ChatMessage_sender", fields: [senderId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  application    Application? @relation("ChatMessage_application", fields: [applicationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([conversationId, createdAt(sort: Desc), id])
+  @@index([senderId])
+  @@index([conversationId])
+  @@map("chat_message")
+}
+
+model WorkerRelationship {
+  id                String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt         DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
+  organizationId    String       @db.Uuid
+  workerId          String       @db.Uuid
+  status            String       @default("ACTIVE") @db.VarChar(30)
+  totalShiftsWorked Int          @default(0)
+  internalRating    Decimal?     @db.Decimal(3, 2)
+  note              String?
+  createdBy         String       @db.Uuid
+  organization      Organization @relation("WorkerRelationship_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  worker            User         @relation("WorkerRelationship_worker", fields: [workerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  creator           User         @relation("WorkerRelationship_creator", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([organizationId, workerId])
+  @@index([createdBy])
+  @@index([organizationId])
+  @@index([workerId])
+  @@map("worker_relationship")
+}
+
+// Bảng nội bộ của migration runner, không xuất thành API nghiệp vụ.
+model WorkshiftMigration {
+  name      String   @id
+  checksum  String
+  appliedAt DateTime @default(now()) @map("applied_at") @db.Timestamptz(6)
+
+  @@map("_workshift_migrations")
+  @@ignore
+}

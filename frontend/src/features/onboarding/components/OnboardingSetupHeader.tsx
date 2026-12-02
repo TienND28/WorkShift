@@ -1,48 +1,32 @@
 import type { ReactNode } from "react";
-import { WorkShiftLogo } from "@/components/brand/WorkShiftLogo";
-
-interface OnboardingSetupHeaderProps {
-  step?: number;
-  total?: number;
-  rightSlot?: ReactNode;
-}
-
+import { useLocation } from "react-router-dom";
+import { SiteHeader } from "@/features/home/components/SiteHeader";
+import "@/features/home/home.css";
 export function OnboardingSetupHeader({
   step,
   total,
   rightSlot,
-}: OnboardingSetupHeaderProps) {
-  const showProgress = step != null && total != null && total > 0;
-
+}: {
+  step?: number;
+  total?: number;
+  rightSlot?: ReactNode;
+}) {
+  const { pathname } = useLocation();
   return (
-    <header className="app-header px-(--spacing-container-padding)">
-      <div className="flex w-24 shrink-0 items-center justify-start">
-        <WorkShiftLogo className="h-8" />
-      </div>
-
-      <div className="flex min-w-0 flex-1 flex-col items-center justify-center px-2">
-        {showProgress ? (
-          <>
-            <span className="text-sm font-semibold text-on-surface-variant">
-              Bước {step} / {total}
-            </span>
-            <div className="mt-1 flex gap-1">
-              {Array.from({ length: total }, (_, i) => (
-                <div
-                  key={i}
-                  className={`h-1 w-8 rounded-full transition-colors ${
-                    i < step ? "bg-primary" : "bg-surface-container-high"
-                  }`}
-                />
-              ))}
-            </div>
-          </>
-        ) : null}
-      </div>
-
-      <div className="flex w-24 shrink-0 items-center justify-end">
-        {rightSlot ?? <span className="w-8" aria-hidden />}
-      </div>
-    </header>
+    <div className="public-site onboarding-header">
+      <SiteHeader
+        audience={pathname.includes("employer") ? "employer" : "worker"}
+      />
+      {(step || rightSlot) && (
+        <div className="site-container flex items-center justify-between gap-4 pb-3 text-xs text-slate-500">
+          <span>
+            {step && total
+              ? "Thiết lập hồ sơ · Bước " + step + " / " + total
+              : "Không gian của bạn"}
+          </span>
+          {rightSlot}
+        </div>
+      )}
+    </div>
   );
 }

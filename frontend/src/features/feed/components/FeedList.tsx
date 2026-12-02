@@ -1,23 +1,24 @@
-import { mockPosts } from "@/features/feed/data/mockPosts";
+import type { FeedPost } from "@/features/feed/types/post.types";
 import { PostCard } from "@/features/feed/components/PostCard";
-import { useAuthPrompt } from "@/features/auth/context/AuthPromptContext";
+import { useAuthPrompt } from "@/features/auth/hooks/useAuthPrompt";
 
 interface FeedListProps {
   canInteract: boolean;
+  posts?: FeedPost[];
 }
 
-export function FeedList({ canInteract }: FeedListProps) {
+export function FeedList({ canInteract, posts = [] }: FeedListProps) {
   const { openAuthPrompt } = useAuthPrompt();
 
   const handleRequireLogin = () => {
     openAuthPrompt({
-      message: "Đăng nhập bằng Google để thích, bình luận và ứng tuyển ca làm.",
+      message: "Đăng nhập để thích, bình luận và ứng tuyển ca làm.",
     });
   };
 
   return (
     <div>
-      {mockPosts.map((post) => (
+      {posts.map((post) => (
         <PostCard
           key={post.id}
           post={post}

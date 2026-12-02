@@ -3,13 +3,28 @@ import type {
   AuthUser,
   GoogleAuthResponse,
   ProfileType,
-} from "@/types/auth.types";
+} from "@/features/auth/types/auth.types";
+
+export type PasswordLogin = { email: string; password: string; profileType: ProfileType | "ADMIN" };
+export type Registration = Omit<PasswordLogin, "profileType"> & { profileType: ProfileType; fullName: string };
 
 export const authApi = {
-  googleLogin(idToken: string): Promise<GoogleAuthResponse> {
+  passwordLogin(data: PasswordLogin): Promise<GoogleAuthResponse> {
+    return apiClient("/auth/login", { method: "POST", body: JSON.stringify(data), skipAuth: true });
+  },
+  register(data: Registration): Promise<GoogleAuthResponse> {
+    return apiClient("/auth/register", { method: "POST", body: JSON.stringify(data), skipAuth: true });
+  },
+  googleLogin(
+    idToken: string,
+    profileType?: ProfileType,
+  ): Promise<GoogleAuthResponse> {
     return apiClient<GoogleAuthResponse>("/auth/google", {
       method: "POST",
-      body: JSON.stringify({ idToken }),
+      body: JSON.stringify({
+        idToken,
+        ...(profileType ? { profileType } : {}),
+      }),
       skipAuth: true,
     });
   },
@@ -47,9 +62,7 @@ export const authApi = {
   logout(refreshToken: string | null): Promise<null> {
     return apiClient<null>("/auth/logout", {
       method: "POST",
-      body: JSON.stringify(
-        refreshToken ? { refreshToken } : {},
-      ),
+      body: JSON.stringify(refreshToken ? { refreshToken } : {}),
     });
   },
 };

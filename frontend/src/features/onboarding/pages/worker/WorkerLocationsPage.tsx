@@ -4,7 +4,7 @@ import { WorkerOnboardingChrome } from "@/features/onboarding/components/WorkerO
 import { OnboardingSelectField } from "@/features/onboarding/components/OnboardingFormField";
 import { catalogApi, type CatalogItem } from "@/lib/api/catalog.api";
 import { workerApi } from "@/lib/api/worker.api";
-import { useWorkerProfileLimits } from "@/hooks/useWorkerProfileLimits";
+import { useWorkerProfileLimits } from "@/features/profile/hooks/useWorkerProfileLimits";
 
 const REMOTE_PREF_KEY = "workshift.worker.openToRemote";
 

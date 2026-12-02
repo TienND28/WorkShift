@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
 import { FeedHeader } from "@/components/layout/FeedHeader";
 import { SidebarNav } from "@/components/layout/SidebarNav";
-import { useAuth } from "@/hooks/useAuth";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 
 export function FeedLayout() {
   const { hydrate } = useAuth();

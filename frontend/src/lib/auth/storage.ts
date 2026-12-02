@@ -1,4 +1,4 @@
-import type { AuthTokens, AuthUser } from "@/types/auth.types";
+import type { AuthTokens, AuthUser } from "@/features/auth/types/auth.types";
 
 const ACCESS_KEY = "ws_access_token";
 const REFRESH_KEY = "ws_refresh_token";

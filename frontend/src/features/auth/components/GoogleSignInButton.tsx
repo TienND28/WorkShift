@@ -6,7 +6,10 @@ interface GoogleSignInButtonProps {
   width?: number;
 }
 
-export function GoogleSignInButton({ onSuccess, width = 320 }: GoogleSignInButtonProps) {
+export function GoogleSignInButton({
+  onSuccess,
+  width = 320,
+}: GoogleSignInButtonProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,7 +34,11 @@ export function GoogleSignInButton({ onSuccess, width = 320 }: GoogleSignInButto
 
   return (
     <div className="w-full max-w-sm flex flex-col items-center gap-4">
-      {loading ? (
+      {!import.meta.env.VITE_GOOGLE_CLIENT_ID ? (
+        <p className="rounded-lg border border-neutral-200 p-4 text-center text-sm leading-6 text-neutral-500">
+          Đăng nhập Google hiện chưa sẵn sàng. Vui lòng thử lại sau.
+        </p>
+      ) : loading ? (
         <div className="flex items-center gap-2 text-neutral-600 text-sm">
           <span className="h-5 w-5 animate-spin rounded-full border-2 border-neutral-200 border-t-blue-600" />
           Đang đăng nhập...
@@ -43,7 +50,7 @@ export function GoogleSignInButton({ onSuccess, width = 320 }: GoogleSignInButto
             onError={() => setError("Đăng nhập Google bị hủy hoặc lỗi")}
             theme="outline"
             size="large"
-            shape="pill"
+            shape="rectangular"
             text="continue_with"
             width={String(width)}
           />

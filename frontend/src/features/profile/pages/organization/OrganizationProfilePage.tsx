@@ -158,7 +158,7 @@ export function OrganizationProfilePage() {
                 type="button"
                 onClick={handleSave}
                 disabled={loading || saving || !selectedOrganization}
-                className="inline-flex h-10 items-center gap-2 rounded-md bg-[#00B14F] px-4 text-sm font-bold text-white shadow-sm hover:bg-[#009643] disabled:pointer-events-none disabled:bg-slate-200 disabled:text-slate-500"
+                className="inline-flex h-10 items-center gap-2 rounded-md bg-action px-4 text-sm font-bold text-white shadow-sm hover:bg-action-hover disabled:pointer-events-none disabled:bg-slate-200 disabled:text-slate-500"
               >
                 <Save size={16} />
                 {saving ? "Đang lưu..." : "Lưu thay đổi"}

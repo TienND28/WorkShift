@@ -1,19 +1,8 @@
 import { useEffect, useState } from "react";
 import { Save } from "lucide-react";
 import { EmployerSidebar } from "@/components/layout/EmployerSidebar";
-import {
-  employerApi,
-  type EmployerProfile,
-  type RecruiterTitle,
-} from "@/lib/api/employer.api";
+import { employerApi, type EmployerProfile } from "@/lib/api/employer.api";
 import { mediaUrl } from "@/lib/media";
-
-const recruiterTitles: { value: RecruiterTitle; label: string }[] = [
-  { value: "OWNER", label: "Chủ doanh nghiệp" },
-  { value: "MANAGER", label: "Quản lý" },
-  { value: "HR", label: "Nhân sự" },
-  { value: "OTHER", label: "Khác" },
-];
 
 function FieldLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -26,8 +15,6 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
 export function EmployerProfilePage() {
   const [profile, setProfile] = useState<EmployerProfile | null>(null);
   const [recruiterName, setRecruiterName] = useState("");
-  const [recruiterTitle, setRecruiterTitle] = useState<RecruiterTitle>("HR");
-  const [recruiterTitleOther, setRecruiterTitleOther] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [loading, setLoading] = useState(true);
@@ -41,8 +28,6 @@ export function EmployerProfilePage() {
       .then((data) => {
         setProfile(data);
         setRecruiterName(data.recruiterName ?? "");
-        setRecruiterTitle(data.recruiterTitle ?? "HR");
-        setRecruiterTitleOther(data.recruiterTitleOther ?? "");
         setContactPhone(data.contactPhone ?? "");
         setContactEmail(data.contactEmail ?? "");
       })
@@ -63,22 +48,20 @@ export function EmployerProfilePage() {
         organizationType: profile.organizationType ?? "",
         ...(profile.taxCode ? { taxCode: profile.taxCode } : {}),
         recruiterName: recruiterName.trim(),
-        recruiterTitle,
-        ...(recruiterTitle === "OTHER" && recruiterTitleOther.trim()
-          ? { recruiterTitleOther: recruiterTitleOther.trim() }
-          : {}),
         address: profile.address ?? "",
         provinceId: profile.provinceId ?? "",
         districtId: profile.districtId ?? "",
         wardId: profile.wardId ?? "",
-        coordinates: profile.coordinates ?? { lat: 10.7769, lng: 106.7009 },
+        ...(profile.coordinates ? { coordinates: profile.coordinates } : {}),
         contactPhone: contactPhone.trim(),
         contactEmail: contactEmail.trim(),
       });
       setProfile(updated);
       setSaved("Đã lưu thông tin cá nhân.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không lưu được thông tin.");
+      setError(
+        err instanceof Error ? err.message : "Không lưu được thông tin.",
+      );
     } finally {
       setSaving(false);
     }
@@ -105,7 +88,7 @@ export function EmployerProfilePage() {
                 type="button"
                 onClick={handleSave}
                 disabled={loading || saving || !profile}
-                className="inline-flex h-10 items-center gap-2 rounded-md bg-[#00B14F] px-4 text-sm font-bold text-white shadow-sm hover:bg-[#009643] disabled:pointer-events-none disabled:bg-slate-200 disabled:text-slate-500"
+                className="inline-flex h-10 items-center gap-2 rounded-md bg-action px-4 text-sm font-bold text-white shadow-sm hover:bg-action-hover disabled:pointer-events-none disabled:bg-slate-200 disabled:text-slate-500"
               >
                 <Save size={16} />
                 {saving ? "Đang lưu..." : "Lưu thay đổi"}
@@ -153,35 +136,12 @@ export function EmployerProfilePage() {
                   />
                 </label>
 
-                <label className="space-y-1.5">
-                  <FieldLabel>Chức vụ</FieldLabel>
-                  <select
-                    value={recruiterTitle}
-                    onChange={(event) =>
-                      setRecruiterTitle(event.target.value as RecruiterTitle)
-                    }
-                    className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm outline-none focus:border-[#009643] focus:ring-2 focus:ring-emerald-100"
-                  >
-                    {recruiterTitles.map((title) => (
-                      <option key={title.value} value={title.value}>
-                        {title.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                {recruiterTitle === "OTHER" ? (
-                  <label className="space-y-1.5">
-                    <FieldLabel>Chức vụ khác</FieldLabel>
-                    <input
-                      value={recruiterTitleOther}
-                      onChange={(event) =>
-                        setRecruiterTitleOther(event.target.value)
-                      }
-                      className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm outline-none focus:border-[#009643] focus:ring-2 focus:ring-emerald-100"
-                    />
-                  </label>
-                ) : null}
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <FieldLabel>Vai trò tài khoản</FieldLabel>
+                  <p className="mt-2 text-sm font-semibold text-[#0a4b3e]">
+                    Nhà tuyển dụng
+                  </p>
+                </div>
 
                 <label className="space-y-1.5">
                   <FieldLabel>Số điện thoại</FieldLabel>

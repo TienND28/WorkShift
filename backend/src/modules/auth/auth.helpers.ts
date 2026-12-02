@@ -1,23 +1,23 @@
+import { db } from "../../infrastructure/database/index.js";
 import type { Request } from "express";
-import type { IUser } from "../user/models/user.model.js";
+import type { User as IUser } from "@prisma/client";
 import type { GoogleUserInfo } from "./google.service.js";
-import { UserStatus } from "../../common/enums/userStatus.enum.js";
-import { UnauthorizedError } from "../../utils/errors.js";
-import { ProfileType } from "../../common/enums/profileType.enum.js";
-import { buildJwtPayload, generateTokens } from "../../utils/jwt.js";
-import { profileService } from "../profile/profile.service.js";
+import { UserStatus } from "../../shared/enums/userStatus.enum.js";
+import { UnauthorizedError } from "../../shared/utils/errors.js";
+import { ProfileType } from "../../shared/enums/profileType.enum.js";
+import { buildJwtPayload, generateTokens } from "../../shared/utils/jwt.js";
+import { profileService } from "../profiles/profile.service.js";
 import { sessionService } from "./session.service.js";
 import type { OnboardingStatus } from "./onboarding.service.js";
 
 export const assertUserCanLogin = (user: IUser) => {
   if (user.status !== UserStatus.ACTIVE) {
-    throw new UnauthorizedError("Account is not active");
+    throw new UnauthorizedError("Tài khoản không hoạt động");
   }
 };
 
 /** Sync username, display name, and Gmail avatar on every login */
 export const syncUserFromGoogle = (user: IUser, google: GoogleUserInfo) => {
-  user.username = google.username;
   user.fullName = google.fullName;
   if (google.avatarUrl) {
     user.avatarUrl = google.avatarUrl;
@@ -29,7 +29,7 @@ export const formatAuthUser = (
   profileTypes: ProfileType[],
   onboarding?: OnboardingStatus,
 ) => ({
-  id: user._id.toString(),
+  id: user.id,
   username: user.username,
   fullName: user.fullName,
   email: user.email,
@@ -55,17 +55,20 @@ export const issueAuthTokens = async (
   onboarding?: OnboardingStatus,
 ) => {
   const jwtPayload = buildJwtPayload({
-    userId: user._id.toString(),
+    userId: user.id,
     email: user.email,
     profileTypes,
     isSystemAdmin: user.isSystemAdmin,
   });
 
   const { accessToken, refreshToken } = generateTokens(jwtPayload);
-  await sessionService.createSession(user._id.toString(), refreshToken, req);
+  await sessionService.createSession(user.id, refreshToken, req);
 
   user.lastLoginAt = new Date();
-  await user.save();
+  await db.user.update({
+    where: { id: user.id },
+    data: { lastLoginAt: user.lastLoginAt },
+  });
 
   return {
     user: formatAuthUser(user, profileTypes, onboarding),

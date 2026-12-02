@@ -150,10 +150,7 @@ function createInitialRows(todayKey: string): TemplateRow[] {
   ];
 }
 
-function formatMoney(value: number) {
-  if (!value) return "";
-  return new Intl.NumberFormat("vi-VN").format(value);
-}
+
 
 function numberOrZero(value: string) {
   const next = Number(value);
@@ -790,7 +787,7 @@ export function JobPostingCreatePage() {
         <EmployerSidebar />
 
         <main className="min-w-0 flex-1">
-          <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+          <header className="sticky top-0 z-30 ws-workspace-header">
             <div className="mx-auto flex h-16 max-w-[1380px] items-center gap-4 px-4 sm:px-6">
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-[#0A4B3E]">
@@ -813,7 +810,7 @@ export function JobPostingCreatePage() {
                   type="button"
                   onClick={submit}
                   disabled={saving || loading}
-                  className="inline-flex h-10 items-center gap-2 rounded-md bg-[#00B14F] px-4 text-sm font-bold text-white shadow-sm hover:bg-[#009643] disabled:pointer-events-none disabled:bg-slate-200 disabled:text-slate-500"
+                  className="inline-flex h-10 items-center gap-2 rounded-md bg-action px-4 text-sm font-bold text-white shadow-sm hover:bg-action-hover disabled:pointer-events-none disabled:bg-slate-200 disabled:text-slate-500"
                 >
                   {saving ? (
                     <Loader2 size={16} className="animate-spin" />
@@ -992,7 +989,7 @@ export function JobPostingCreatePage() {
                   <button
                     type="button"
                     onClick={addRow}
-                    className="inline-flex h-9 items-center gap-2 rounded-md bg-[#00B14F] px-3 text-xs font-bold text-white hover:bg-[#009643]"
+                    className="inline-flex h-9 items-center gap-2 rounded-md bg-action px-3 text-xs font-bold text-white hover:bg-action-hover"
                   >
                     <Plus size={15} />
                     Thêm bộ phận
@@ -1476,7 +1473,7 @@ export function JobPostingCreatePage() {
                 <button
                   type="submit"
                   disabled={quickAddSaving}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#00B14F] px-4 text-xs font-bold text-white shadow-sm hover:bg-[#009643] disabled:pointer-events-none disabled:bg-slate-200 disabled:text-slate-500 transition-colors"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-action px-4 text-xs font-bold text-white shadow-sm hover:bg-action-hover disabled:pointer-events-none disabled:bg-slate-200 disabled:text-slate-500 transition-colors"
                 >
                   {quickAddSaving && <Loader2 className="h-3 w-3 animate-spin" />}
                   Thêm mới

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { WorkShiftLogo } from "@/components/brand/WorkShiftLogo";
 import { adminIndustryLabel } from "@/lib/catalog-labels";
-import { useAuth } from "@/hooks/useAuth";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 
 function NavIcon({ children }: { children: ReactNode }) {
   return (
@@ -15,7 +15,7 @@ function NavIcon({ children }: { children: ReactNode }) {
 function linkClass({ isActive }: { isActive: boolean }) {
   return `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
     isActive
-      ? "bg-white text-neutral-900 shadow-sm"
+      ? "bg-[#f7efd6] text-[#0a4b3e] shadow-sm"
       : "text-neutral-600 hover:bg-white/60 hover:text-neutral-900"
   }`;
 }
@@ -27,11 +27,11 @@ export function AdminSidebar() {
   return (
     <aside className="hidden md:flex w-60 lg:w-64 shrink-0 flex-col border-r border-neutral-200 bg-white px-4 py-6">
       <div className="flex items-center gap-2 px-2 mb-8">
-        <WorkShiftLogo size="sm" />
+        <WorkShiftLogo size="sm" showText={false} />
         <div>
           <p className="font-bold text-neutral-900 leading-tight">WorkShift</p>
           <p className="text-[10px] uppercase tracking-wider text-teal-600 font-bold">
-            Admin
+            Quản trị
           </p>
         </div>
       </div>
@@ -46,7 +46,7 @@ export function AdminSidebar() {
               <path d="M3 12l9-9 9 9M5 10v10h14V10" />
             </svg>
           </NavIcon>
-          Dashboard
+          Tổng quan
         </NavLink>
       </nav>
 

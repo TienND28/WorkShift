@@ -1,0 +1,32 @@
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: workshift
+      POSTGRES_USER: workshift_app
+      POSTGRES_PASSWORD: ${WORKSHIFT_POSTGRES_PASSWORD:?Dat WORKSHIFT_POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "workshift_app", "-d", "workshift"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  mongo:
+    image: mongo:8
+    environment:
+      MONGO_INITDB_DATABASE: workshift_chat
+      MONGO_INITDB_ROOT_USERNAME: workshift_dev
+      MONGO_INITDB_ROOT_PASSWORD: ${WORKSHIFT_MONGO_PASSWORD:?Dat WORKSHIFT_MONGO_PASSWORD}
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+volumes:
+  postgres_data:
+  mongo_data:
+
